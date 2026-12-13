@@ -69,9 +69,14 @@ export function decodePhoto(photo: unknown) {
 
 export async function cookbook(request: Request, db: D1Database) {
   if (request.method === 'GET') {
-    const rows = await db.prepare(`${versionQuery} WHERE v.revision = ${latest}
-      ORDER BY json_extract(v.content, '$.title') COLLATE NOCASE, r.id`).all<VersionRow>()
-    return json(rows.results.map(card))
+    const rows = await db.prepare(`SELECT recipe.*, (
+        SELECT id FROM cooking_log WHERE recipe_id = recipe.id AND photo IS NOT NULL
+        ORDER BY cooked_on DESC, rowid DESC LIMIT 1
+      ) AS dishPhotoId
+      FROM (${versionQuery} WHERE v.revision = ${latest}) AS recipe
+      ORDER BY json_extract(recipe.content, '$.title') COLLATE NOCASE, recipe.id`)
+      .all<VersionRow & { dishPhotoId: string | null }>()
+    return json(rows.results.map(row => ({ ...card(row), dishPhotoId: row.dishPhotoId })))
   }
 
   const body = await readJson(request, 8_500_000)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, message } from './api'
+import type { CollectionSummary } from './household'
 import type { RecipeCard } from './recipe'
 import { FlagButton } from './reports'
 import { ErrorText, useData } from './ui'
@@ -26,6 +27,7 @@ export function Favorite({ recipe, onChange }: { recipe: RecipeCard; onChange: (
 
 export function Cookbook() {
   const { data, error, setData } = useData<RecipeCard[]>('/recipes')
+  const { data: collections } = useData<CollectionSummary[]>('/collections')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [favorites, setFavorites] = useState(false)
@@ -55,10 +57,17 @@ export function Cookbook() {
     return (!favorites || recipe.favorite) && (!category || recipe.category === category) && terms.every(term => text.includes(term))
   })
   return <>
-    <div className="page-heading">
-      <h1>My cookbook</h1>
-      <div className="actions"><a className="button secondary" href="/new?scan=1">Scan</a><a className="button secondary" href="/new?batch=1">Scan a stack</a><a className="button" href="/new">Add recipe</a></div>
-    </div>
+    <header className="cookbook-cover">
+      <div className="cover-copy">
+        <h1>My cookbook</h1>
+        <div className="actions">
+          <a className="button" href="/new">Add recipe</a>
+          <a className="button secondary" href="/new?scan=1">Scan</a>
+          <a className="button quiet" href="/new?batch=1">Scan a stack</a>
+        </div>
+      </div>
+      <img className="cover-photo" src="/cookbook-cover.webp" alt="" width={864} height={576} fetchPriority="high" />
+    </header>
     <div className="filters">
       <label>Search<input type="search" placeholder="Title, ingredient, or tag" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>
@@ -84,6 +93,7 @@ export function Cookbook() {
     <ul className="cards">
       {matches?.map(recipe => <li className="panel card" key={recipe.id}>
         <a href={`/recipes/${recipe.id}`}>
+          {recipe.dishPhotoId && <img className="recipe-card-photo" loading="lazy" src={`/api/cooking-log/${recipe.dishPhotoId}/photo`} alt="" />}
           {recipe.category && <span className="card-category">{recipe.category}</span>}
           <strong>{recipe.title}</strong>
           {recipe.totalTime && <span>{recipe.totalTime}</span>}
@@ -94,6 +104,16 @@ export function Cookbook() {
         <Favorite recipe={recipe} onChange={favorite => setData(data?.map(item => item.id === recipe.id ? { ...item, favorite } : item))} />
       </li>)}
     </ul>
+    <section className="cookbook-shelf" aria-labelledby="shelf-title">
+      <div className="actions shelf-heading"><h2 id="shelf-title">Family collections</h2><a href="/collections">View collections</a></div>
+      {collections && collections.length > 0 && <ul className="cards collection-shelf">
+        {collections.slice(0, 4).map(book => <li key={book.id}>
+          <a className="collection-cover" href={`/collections/${book.id}`}>
+            <strong>{book.name}</strong><span>{book.count} {book.count === 1 ? 'recipe' : 'recipes'}</span>
+          </a>
+        </li>)}
+      </ul>}
+    </section>
     <FlagButton context={{ screen: 'Cookbook' }} />
   </>
 }

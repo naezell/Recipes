@@ -12,8 +12,8 @@ export function ScaleControl({ scale, onChange }: { scale: Amount; onChange: (sc
   const [custom, setCustom] = useState('')
   const parsed = parseScale(custom)
   return <section className="panel scale-control no-print" aria-label="Scale recipe">
-    <div className="actions">
-      <strong>Scale recipe</strong>
+    <strong className="scale-label">Scale recipe</strong>
+    <div className="scale-presets">
       {presets.map(({ value, label }) => {
         const factor = parseScale(value)!
         return <button type="button" key={value} className="secondary" aria-pressed={sameAmount(scale, factor)}
@@ -69,6 +69,19 @@ function durations(step: string) {
     }
   }
   return choices
+}
+
+const ingredientAmounts = /((?:\d+\s+)?(?:\d+\/\d+|[¼-¾⅐-⅞])|\d+(?:\.\d+)?)(\s*(?:cups?|tablespoons?|teaspoons?|tbsp|tsp|ounces?|oz|pounds?|lb|grams?|kg|g|ml|liters?|quarts?|pints?)\b)/gi
+
+function CookInstruction({ text }: { text: string }) {
+  const parts = []
+  let offset = 0
+  for (const match of text.matchAll(ingredientAmounts)) {
+    const index = match.index
+    parts.push(text.slice(offset, index), <strong key={index}>{match[0]}</strong>)
+    offset = index + match[0].length
+  }
+  return <p className="cook-instruction">{parts}{text.slice(offset)}</p>
 }
 
 export function CookMode({ recipe, scale, storageKey, close, onMade }: {
@@ -154,41 +167,44 @@ export function CookMode({ recipe, scale, storageKey, close, onMade }: {
     setProgress(old => ({ ...old, timers: [...old.timers, { id: crypto.randomUUID(), label, end: Date.now() + seconds * 1000 }] }))
   }
 
-  return <Modal title="Cook mode" close={close}>
+  return <Modal title="Cook mode" close={close} className="cook-dialog">
     <div className="cook-mode">
-      <h3>{recipe.title}</h3>
-      <p>{displayAmount(scale)}× amounts{recipeView.yield && ` · ${recipeView.yield}`}</p>
+      <h3 className="cook-title">{recipe.title}</h3>
+      <p className="metadata">{displayAmount(scale)}× amounts{recipeView.yield && ` · ${recipeView.yield}`}</p>
       {'wakeLock' in navigator && <label className="check">
         <input type="checkbox" checked={awake} onChange={event => { setNotice(''); setAwake(event.target.checked) }} />Keep screen awake
       </label>}
       {notice && <p role="status">{notice}</p>}
       {recipe.directions.length > 0 && <section className="panel cook-step">
-        <p>Step {current + 1} of {recipe.directions.length}</p>
-        <p className="cook-instruction">{instruction.text}</p>
+        <p className="cook-step-number">Step {current + 1} of {recipe.directions.length}</p>
+        <progress className="cook-progress" aria-label="Recipe progress" max={recipe.directions.length} value={current + 1} />
+        <CookInstruction text={instruction.text} />
         {instruction.relevant.length > 0 && <details>
           <summary>Ingredients in this step · recipe totals</summary>
           <ul>{instruction.relevant.map(index => <li key={index}>{recipeView.ingredients[index]}</li>)}</ul>
         </details>}
         <div className="actions">{timeOptions.map(option => <button type="button" className="secondary" key={option.seconds}
           disabled={timers.length >= 8} onClick={() => start(option.seconds, option.label)}>Start {option.label} timer</button>)}</div>
-        <nav className="actions" aria-label="Cooking steps">
-          <button type="button" className="secondary" disabled={current === 0}
-            onClick={() => setProgress(old => ({ ...old, step: current - 1 }))}>Previous step</button>
-          <button type="button" disabled={current === recipe.directions.length - 1}
-            onClick={() => setProgress(old => ({ ...old, step: current + 1 }))}>Next step</button>
-        </nav>
       </section>}
       {timers.length > 0 && <section aria-label="Cooking timers">
         <h3>Timers</h3>
         <ul className="simple-list">{timers.map(timer => {
           const seconds = Math.max(0, Math.ceil((timer.end - now) / 1000))
-          const display = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'Done'
-          return <li className="actions" key={timer.id}><span>{timer.label} · {seconds ? display : <strong role="status">Done</strong>}</span>
+          const display = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+          return <li className="cook-timer" key={timer.id}><div><span>{timer.label}</span>
+            {seconds ? <strong className="timer-value">{display}</strong> : <strong className="timer-value" role="status">Done</strong>}</div>
             <button type="button" className="quiet" aria-label={`Clear ${timer.label} timer`}
               onClick={() => setProgress(old => ({ ...old, timers: old.timers.filter(item => item.id !== timer.id) }))}>Clear</button></li>
         })}</ul>
         <small>Keep Recipe Box open if you need the timer to sound.</small>
       </section>}
+      {recipe.directions.length > 0 &&
+        <nav className="actions cook-navigation" aria-label="Cooking steps">
+          <button type="button" className="secondary" disabled={current === 0}
+            onClick={() => setProgress(old => ({ ...old, step: current - 1 }))}>Previous step</button>
+          <button className="cook-next" type="button" disabled={current === recipe.directions.length - 1}
+            onClick={() => setProgress(old => ({ ...old, step: current + 1 }))}>Next step</button>
+        </nav>}
       {recipe.ingredients.length > 0 && <details className="panel">
         <summary>Ingredient checklist ({checked.length}/{recipe.ingredients.length})</summary>
         {recipeView.ingredients.map((line, index) => <label className="check" key={index}>

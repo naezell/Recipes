@@ -103,10 +103,11 @@ function GuestRecipe({ token }: { token: string }) {
   if (error) return <ErrorText>{error}</ErrorText>
   if (!data) return <p role="status">Opening shared recipe…</p>
   return <>
-    <ScaleControl scale={scale} onChange={setScale} />
-    <RecipeContent recipe={scaledRecipe(data, scale)} />
+    <RecipeContent recipe={scaledRecipe(data, scale)} controls={<div className="recipe-controls no-print">
+      <ScaleControl scale={scale} onChange={setScale} />
+      <button className="start-cooking" type="button" onClick={event => { event.currentTarget.focus(); setCooking(true) }}>Start cooking</button>
+    </div>} />
     <div className="actions detail-actions no-print">
-      <button type="button" onClick={event => { event.currentTarget.focus(); setCooking(true) }}>Start cooking</button>
       <button className="secondary" type="button" onClick={() => print()}>Print</button>
       <FlagButton context={{ screen: 'Shared recipe' }} token={token} />
     </div>
