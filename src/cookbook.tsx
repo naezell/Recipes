@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, message } from './api'
 import type { RecipeCard } from './recipe'
+import { FlagButton } from './reports'
 import { ErrorText, useData } from './ui'
 
 export function Favorite({ recipe, onChange }: { recipe: RecipeCard; onChange: (favorite: boolean) => void }) {
@@ -60,5 +61,6 @@ export function Cookbook() {
         <Favorite recipe={recipe} onChange={favorite => setData(data?.map(item => item.id === recipe.id ? { ...item, favorite } : item))} />
       </li>)}
     </ul>
+    <FlagButton context={{ screen: 'Cookbook' }} />
   </>
 }

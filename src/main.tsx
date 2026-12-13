@@ -5,6 +5,8 @@ import { Cookbook } from './cookbook'
 import { Detail } from './detail'
 import { EditorPage } from './editor'
 import { ErrorText, useData } from './ui'
+import { FlagButton, ReportInbox } from './reports'
+import { GuestPage } from './sharing'
 import './styles.css'
 
 function SignIn() {
@@ -31,7 +33,7 @@ function SignIn() {
   </section>
 }
 
-function App() {
+function OwnerApp() {
   const { data, error } = useData<{ signedIn: boolean }>('/session')
   const [logoutError, setLogoutError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -48,7 +50,7 @@ function App() {
   return <>
     <header className="masthead no-print"><div className="wrap">
       <a className="brand" href="/" aria-label="Recipe Box cookbook"><span aria-hidden="true" className="brand-icon">✦</span>Recipe Box</a>
-      {data?.signedIn && <nav aria-label="Cookbook"><button type="button" className="quiet" disabled={busy} onClick={logout}>Sign out</button></nav>}
+      {data?.signedIn && <nav aria-label="Cookbook"><a className="button quiet" href="/reports">Reports</a><button type="button" className="quiet" disabled={busy} onClick={logout}>Sign out</button></nav>}
     </div></header>
     <main className="wrap">
       <ErrorText>{error || logoutError}</ErrorText>
@@ -57,10 +59,11 @@ function App() {
       {data?.signedIn && <>
         {pathname !== '/' && <a className="back no-print" href="/">← My cookbook</a>}
         {pathname === '/' ? <Cookbook /> : pathname === '/new' ? <EditorPage /> : recipe?.[2] ? <EditorPage id={recipe[1]} />
-          : recipe ? <Detail id={recipe[1]} revision={revision} /> : <h1>Page not found</h1>}
+          : recipe ? <Detail id={recipe[1]} revision={revision} /> : pathname === '/reports' ? <ReportInbox />
+            : <><h1>Page not found</h1><FlagButton context={{ screen: 'Page not found' }} /></>}
       </>}
     </main>
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(location.pathname === '/share' ? <GuestPage /> : <OwnerApp />)

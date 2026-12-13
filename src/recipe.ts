@@ -31,3 +31,35 @@ export const LINE_LIMITS = { ingredients: 120, directions: 120, tags: 32 } as co
 export const blankRecipe: RecipeFields = {
   title: '', ingredients: [], directions: [], category: '', tags: [], yield: '', totalTime: '', notes: '',
 }
+
+export type SharedRecipe = Omit<RecipeFields, 'notes'> & { notes?: string }
+export interface ShareLink {
+  id: string
+  token: string
+  revision: number
+  includeNotes: boolean
+  createdAt: string
+}
+export function sharedRecipe(recipe: RecipeFields, includeNotes: boolean): SharedRecipe {
+  return {
+    title: recipe.title, ingredients: recipe.ingredients, directions: recipe.directions,
+    category: recipe.category, tags: recipe.tags, yield: recipe.yield, totalTime: recipe.totalTime,
+    ...(includeNotes ? { notes: recipe.notes } : {}),
+  }
+}
+
+export const reportCategories = ['Wrong quantity', 'Unclear step', 'Scan mistake', 'App issue'] as const
+export const reportScreens = ['Cookbook', 'Add recipe', 'Scan', 'Recipe', 'Edit recipe', 'Share', 'Reports', 'Shared recipe', 'Page not found'] as const
+export type ReportScreen = typeof reportScreens[number]
+export type ReportStatus = 'open' | 'resolved'
+export interface ProblemReport {
+  id: string
+  category: typeof reportCategories[number]
+  comment: string
+  screen: ReportScreen
+  recipeId: string | null
+  revision: number | null
+  recipeTitle: string | null
+  status: ReportStatus
+  createdAt: string
+}

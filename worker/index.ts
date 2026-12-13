@@ -3,6 +3,8 @@ import { isOwner, signIn, signOut } from './auth'
 import { HttpError, json, positiveInteger, privateHeaders } from './http'
 import { cookbook, favoriteRecipe, recipeDetail, saveVersion, sourcePhoto } from './recipes'
 
+import { guestReport, ownerReports, readShare, reportStatus, revokeLink, shareLinks } from './sharing'
+
 interface Env {
   DB: D1Database
   ASSETS: { fetch(request: Request): Promise<Response> }
@@ -31,8 +33,14 @@ async function route(request: Request, env: Env) {
   }
   if (pathname === '/api/session' && method === 'DELETE') return signOut(request, db, env.COOKBOOK_KEY)
 
+  if (pathname === '/api/shared' && method === 'GET') return readShare(request, db)
+  if (pathname === '/api/shared/reports' && method === 'POST') return guestReport(request, db, env.COOKBOOK_KEY)
+
   if (!await isOwner(request, db, env.COOKBOOK_KEY)) throw new HttpError(401, 'Sign in to open your cookbook.')
   if (pathname === '/api/recipes' && (method === 'GET' || method === 'POST')) return cookbook(request, db)
+  if (pathname === '/api/reports' && (method === 'GET' || method === 'POST')) return ownerReports(request, db)
+  const report = pathname.match(/^\/api\/reports\/([a-f0-9-]{36})$/)
+  if (report && method === 'PATCH') return reportStatus(request, db, report[1])
   const recipe = pathname.match(/^\/api\/recipes\/([a-f0-9-]{36})(?:\/(.*))?$/)
   if (recipe) {
     const [, id, action] = recipe
@@ -43,6 +51,9 @@ async function route(request: Request, env: Env) {
     if (action === 'versions' && method === 'POST') return saveVersion(request, db, id, false)
     if (action === 'restore' && method === 'POST') return saveVersion(request, db, id, true)
     if (action === 'favorite' && method === 'PUT') return favoriteRecipe(request, db, id)
+    if (action === 'shares' && (method === 'GET' || method === 'POST')) return shareLinks(request, db, id)
+    const share = action?.match(/^shares\/([a-f0-9-]{36})$/)
+    if (share && method === 'DELETE') return revokeLink(db, id, share[1])
     const photo = action?.match(/^photos\/([1-4])$/)
     if (photo && method === 'GET') return sourcePhoto(db, id, Number(photo[1]))
   }

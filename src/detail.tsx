@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { api, message } from './api'
 import { Favorite } from './cookbook'
 import type { RecipeDetail } from './recipe'
+import { FlagButton } from './reports'
+import { ShareDialog } from './sharing'
 import { ErrorText, RecipeContent, useData } from './ui'
 
 export function Detail({ id, revision }: { id: string; revision: string | null }) {
@@ -9,6 +11,7 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
   const { data, error, setData } = useData<RecipeDetail>(revision ? `${path}?revision=${encodeURIComponent(revision)}` : path)
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sharing, setSharing] = useState(false)
   if (error) return <ErrorText>{error}</ErrorText>
   if (!data) return <p role="status">Opening recipe…</p>
   const current = data
@@ -30,9 +33,11 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
     <RecipeContent recipe={data} />
     <div className="actions detail-actions no-print">
       <a className="button" href={`${path}/edit`}>Edit</a>
+      <button type="button" className="secondary" onClick={() => setSharing(true)}>Share</button>
       <button type="button" className="secondary" onClick={() => print()}>Print</button>
       <Favorite recipe={data} onChange={favorite => setData({ ...data, favorite })} />
     </div>
+    {sharing && <ShareDialog recipe={data} close={() => setSharing(false)} />}
     <div className="no-print">
       {data.revision !== data.latestRevision && <button type="button" className="secondary" disabled={busy} onClick={restore}>Restore as new version</button>}
       <ErrorText>{actionError}</ErrorText>
@@ -44,5 +49,6 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
         </li>)}</ul>
       </details>
     </div>
+    <FlagButton context={{ screen: 'Recipe', recipeId: id, revision: data.revision }} />
   </>
 }

@@ -98,3 +98,9 @@ dialog::backdrop { background: #22271fb0; }
   .recipe-columns li { break-inside: avoid; }
   .recipe-notes { background: none; }
 }
+.flag { margin-block: .55rem; }
+.flag .quiet { padding-inline: .35rem; text-decoration: underline; text-underline-offset: .18em; }
+.report-list, .link-list { list-style: none; padding: 0; margin-block: .85rem; }
+.report-list li, .link-list li { margin-bottom: .65rem; }
+.link-list li { border-top: 1px solid var(--border); padding-top: .6rem; }
+.report-comment { white-space: pre-wrap; overflow-wrap: anywhere; }

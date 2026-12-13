@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, ApiError, message } from './api'
 import { blankRecipe, FIELD_LIMITS, type RecipeDetail, type RecipeFields } from './recipe'
+import { FlagButton } from './reports'
 import { ErrorText, RecipeContent, useData } from './ui'
 
 type EditFields = Omit<RecipeFields, 'ingredients' | 'directions' | 'tags'> & {
@@ -83,5 +84,6 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
       </section>}
       <div className="actions"><button disabled={busy || !!conflict}>{busy ? 'Saving…' : 'Save recipe'}</button><a className="button quiet" href={recipeUrl}>Cancel</a></div>
     </form>
+    <FlagButton context={initial ? { screen: 'Edit recipe', recipeId: initial.id, revision: base } : { screen: 'Add recipe' }} />
   </>
 }
