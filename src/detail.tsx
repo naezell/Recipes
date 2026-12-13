@@ -33,7 +33,7 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
     <RecipeContent recipe={data} />
     <div className="actions detail-actions no-print">
       <a className="button" href={`${path}/edit`}>Edit</a>
-      <button type="button" className="secondary" onClick={() => setSharing(true)}>Share</button>
+      <button type="button" className="secondary" onClick={event => { event.currentTarget.focus(); setSharing(true) }}>Share</button>
       <button type="button" className="secondary" onClick={() => print()}>Print</button>
       <Favorite recipe={data} onChange={favorite => setData({ ...data, favorite })} />
     </div>

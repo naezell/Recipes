@@ -15,9 +15,13 @@ const versionQuery = `SELECT r.id, r.favorite, v.revision, v.content FROM recipe
   JOIN recipe_versions v ON v.recipe_id = r.id`
 const latest = '(SELECT MAX(revision) FROM recipe_versions WHERE recipe_id = r.id)'
 
-export async function getVersion(db: D1Database, id: string, revision?: number) {
+function versionStatement(db: D1Database, id: string, revision?: number) {
   const query = db.prepare(`${versionQuery} WHERE r.id = ? AND v.revision = ${revision ? '?' : latest}`)
-  const row = await (revision ? query.bind(id, revision) : query.bind(id)).first<VersionRow>()
+  return revision ? query.bind(id, revision) : query.bind(id)
+}
+
+export async function getVersion(db: D1Database, id: string, revision?: number) {
+  const row = await versionStatement(db, id, revision).first<VersionRow>()
   if (!row) throw new HttpError(404, 'Recipe version not found.')
   return row
 }
@@ -94,15 +98,17 @@ export async function cookbook(request: Request, db: D1Database) {
 }
 
 export async function recipeDetail(db: D1Database, id: string, revision?: number) {
-  const row = await getVersion(db, id, revision)
-  const results = await db.batch<{ revision: number; savedAt: string; total: number }>([
+  const results = await db.batch([
+    versionStatement(db, id, revision),
     db.prepare('SELECT revision, saved_at AS savedAt FROM recipe_versions WHERE recipe_id = ? ORDER BY revision DESC').bind(id),
     db.prepare('SELECT COUNT(*) AS total FROM source_photos WHERE recipe_id = ?').bind(id),
   ])
-  return json({
-    ...card(row), latestRevision: results[0].results[0].revision,
-    history: results[0].results, photoCount: results[1].results[0].total,
-  })
+  const [versions, historyRows, photoRows] = results
+  const row = versions.results[0] as VersionRow | undefined
+  if (!row) throw new HttpError(404, 'Recipe version not found.')
+  const history = historyRows.results as { revision: number; savedAt: string }[]
+  const [photos] = photoRows.results as { total: number }[]
+  return json({ ...card(row), latestRevision: history[0].revision, history, photoCount: photos.total })
 }
 
 export async function saveVersion(request: Request, db: D1Database, id: string, restore: boolean) {

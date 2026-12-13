@@ -24,13 +24,20 @@ export function ErrorText({ children }: { children: string }) {
 
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   useEffect(() => {
     const dialog = ref.current!
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} aria-label={title} onCancel={event => { event.preventDefault(); close() }}>
-    <div className="dialog-heading"><h2>{title}</h2><button type="button" className="quiet" onClick={close}>Close</button></div>
+  function dismiss() {
+    ref.current?.close()
+    opener.current?.focus()
+    close()
+  }
+  return <dialog ref={ref} aria-label={title} onCancel={event => { event.preventDefault(); dismiss() }}>
+    <div className="dialog-heading"><h2>{title}</h2><button type="button" className="quiet" onClick={dismiss}>Close</button></div>
     {children}
   </dialog>
 }

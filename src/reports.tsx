@@ -12,7 +12,7 @@ interface Context {
 export function FlagButton({ context, token }: { context: Context; token?: string }) {
   const [open, setOpen] = useState(false)
   return <div className="flag no-print">
-    <button className="quiet" type="button" onClick={() => setOpen(true)}>Flag a problem</button>
+    <button className="quiet" type="button" onClick={event => { event.currentTarget.focus(); setOpen(true) }}>Flag a problem</button>
     {open && <FlagForm context={context} token={token} close={() => setOpen(false)} />}
   </div>
 }
