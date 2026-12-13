@@ -1,13 +1,14 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { isOwner, signIn, signOut } from './auth'
-import { HttpError, json, positiveInteger, privateHeaders } from './http'
+import { HttpError, json, positiveInteger } from './http'
 import { cookbook, favoriteRecipe, recipeDetail, saveVersion, sourcePhoto } from './recipes'
 
+import { readHandwriting, type Vision } from './handwriting'
 import { guestReport, ownerReports, readShare, reportStatus, revokeLink, shareLinks } from './sharing'
 
 interface Env {
   DB: D1Database
-  ASSETS: { fetch(request: Request): Promise<Response> }
+  AI?: Vision
   COOKBOOK_KEY?: string
 }
 
@@ -16,13 +17,6 @@ async function route(request: Request, env: Env) {
   const { pathname } = url
   const method = request.method
   const db = env.DB
-  if (!pathname.startsWith('/api/')) {
-    const asset = await env.ASSETS.fetch(request)
-    if (pathname !== '/share') return asset
-    const headers = new Headers(asset.headers)
-    for (const [name, value] of Object.entries(privateHeaders)) headers.set(name, value)
-    return new Response(asset.body, { status: asset.status, headers })
-  }
 
   if (method !== 'GET' && request.headers.get('Origin') !== url.origin) {
     throw new HttpError(403, 'Open Recipe Box on this site to make changes.')
@@ -37,6 +31,8 @@ async function route(request: Request, env: Env) {
   if (pathname === '/api/shared/reports' && method === 'POST') return guestReport(request, db, env.COOKBOOK_KEY)
 
   if (!await isOwner(request, db, env.COOKBOOK_KEY)) throw new HttpError(401, 'Sign in to open your cookbook.')
+  if (pathname === '/api/import-settings' && method === 'GET') return json({ handwriting: Boolean(env.AI) })
+  if (pathname === '/api/handwriting' && method === 'POST') return readHandwriting(request, db, env.AI)
   if (pathname === '/api/recipes' && (method === 'GET' || method === 'POST')) return cookbook(request, db)
   if (pathname === '/api/reports' && (method === 'GET' || method === 'POST')) return ownerReports(request, db)
   const report = pathname.match(/^\/api\/reports\/([a-f0-9-]{36})$/)

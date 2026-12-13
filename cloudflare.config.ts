@@ -10,11 +10,13 @@ export default defineConfig(() => ({
     compatibilityDate: '2026-12-12',
     assets: {
       notFoundHandling: 'single-page-application',
-      runWorkerFirst: ['/api/*', '/share'],
+      runWorkerFirst: ['/api', '/api/*'],
     },
     observability: { enabled: false },
     env: {
       DB: bindings.d1({ id: process.env.RECIPE_BOX_D1_ID || localDatabaseId }),
+      COOKBOOK_KEY: bindings.secret(),
+      ...(process.env.RECIPE_BOX_ENABLE_HANDWRITING === '1' ? { AI: bindings.ai() } : {}),
     },
   },
 }))

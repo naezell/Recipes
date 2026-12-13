@@ -18,12 +18,10 @@ export async function digest(value: string) {
 }
 
 async function matches(actual: string, expected: string) {
-  const [first, second] = await Promise.all([digest(actual), digest(expected)])
-  let difference = 0
-  for (let index = 0; index < first.length; index++) {
-    difference |= first.charCodeAt(index) ^ second.charCodeAt(index)
-  }
-  return difference === 0
+  const key = await crypto.subtle.importKey('raw', encoder.encode(expected),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(expected))
+  return crypto.subtle.verify('HMAC', key, signature, encoder.encode(actual))
 }
 
 function cookie(token: string, seconds: number) {
@@ -65,10 +63,8 @@ export async function signIn(request: Request, db: D1Database, key?: string) {
   }
   const address = request.headers.get('CF-Connecting-IP') ?? 'local'
   await rateLimit(db, `login:${key}:${address}`, 8, 10 * 60_000)
-  if (!await matches(passphrase, key)) {
-    await rateLimit(db, `login-global:${key}`, 40, 10 * 60_000)
-    throw new HttpError(401, 'That passphrase did not match.')
-  }
+  await rateLimit(db, `login-global:${key}`, 60, 10 * 60_000)
+  if (!await matches(passphrase, key)) throw new HttpError(401, 'That passphrase did not match.')
   const token = randomToken()
   const now = Date.now()
   const previous = ownerToken(request)

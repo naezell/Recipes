@@ -104,3 +104,7 @@ dialog::backdrop { background: #22271fb0; }
 .report-list li, .link-list li { margin-bottom: .65rem; }
 .link-list li { border-top: 1px solid var(--border); padding-top: .6rem; }
 .report-comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+.import-panel, .photo-inputs { display: grid; gap: .7rem; }
+.photo-inputs p { margin: 0; }
+.source-image { display: block; max-width: 100%; max-height: 28rem; object-fit: contain; margin-block: .5rem; }
+.source-list { display: grid; gap: .6rem; padding-inline-start: 1.5rem; }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, message } from './api'
 import { Cookbook } from './cookbook'
@@ -37,6 +37,11 @@ function OwnerApp() {
   const { data, error } = useData<{ signedIn: boolean }>('/session')
   const [logoutError, setLogoutError] = useState('')
   const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) location.reload() }
+    addEventListener('pageshow', restored)
+    return () => removeEventListener('pageshow', restored)
+  }, [])
   const { pathname, search } = location
   const recipe = pathname.match(/^\/recipes\/([a-f0-9-]{36})(\/edit)?$/)
   const revision = new URLSearchParams(search).get('revision')

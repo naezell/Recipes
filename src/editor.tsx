@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, ApiError, message } from './api'
 import { blankRecipe, FIELD_LIMITS, type RecipeDetail, type RecipeFields } from './recipe'
+import { ImportPanel, type ImportDraft } from './import-panel'
 import { FlagButton } from './reports'
 import { ErrorText, RecipeContent, useData } from './ui'
 
@@ -31,15 +32,20 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
   const [conflict, setConflict] = useState<RecipeDetail>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [source, setSource] = useState<ImportDraft>({ photos: [], rawText: '' })
+  const [reviewNeeded, setReviewNeeded] = useState(false)
+  const [reviewed, setReviewed] = useState(false)
+  const startWithScan = new URLSearchParams(location.search).get('scan') === '1'
   const recipeUrl = initial ? `/recipes/${initial.id}` : '/'
 
   function change(field: keyof EditFields, value: string) {
+    setReviewed(false)
     setDraft(current => ({ ...current, [field]: value }))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || conflict) return
+    if (busy || conflict || (reviewNeeded && !reviewed)) return
     setBusy(true)
     setError('')
     const recipe: RecipeFields = {
@@ -50,7 +56,7 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
         await api(`/recipes/${initial.id}/versions`, 'POST', { recipe, baseRevision: base })
         location.assign(recipeUrl)
       } else {
-        const result = await api<{ id: string }>('/recipes', 'POST', { creationKey, recipe })
+        const result = await api<{ id: string }>('/recipes', 'POST', { creationKey, recipe, ...source })
         location.assign(`/recipes/${result.id}`)
       }
     } catch (error) {
@@ -65,6 +71,13 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
   return <>
     <h1>{initial ? 'Edit recipe' : 'Add recipe'}</h1>
     <form className="editor" onSubmit={submit}>
+      {!initial && <ImportPanel value={source} locked={busy} onChange={setSource} startWithScan={startWithScan}
+        onReview={needed => { setReviewNeeded(needed); setReviewed(false) }}
+        apply={recipe => setDraft(current => ({
+          ...current, title: recipe.title || current.title, ingredients: recipe.ingredients.length ? recipe.ingredients.join('\n') : current.ingredients,
+          directions: recipe.directions.length ? recipe.directions.join('\n') : current.directions,
+          yield: recipe.yield || current.yield, totalTime: recipe.totalTime || current.totalTime,
+        }))} />}
       <label>Title<input required maxLength={FIELD_LIMITS.title} value={draft.title} onChange={event => change('title', event.target.value)} /></label>
       <div className="field-grid">
         <label>Category<input maxLength={FIELD_LIMITS.category} value={draft.category} onChange={event => change('category', event.target.value)} /></label>
@@ -82,8 +95,10 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
         <p>Compare this version with your draft above. Saving your draft will create a new version with the fields you entered.</p>
         <button className="secondary" type="button" onClick={() => { setBase(conflict.revision); setConflict(undefined); setError('') }}>Keep editing my draft</button>
       </section>}
+      {reviewNeeded && <label className="check"><input type="checkbox" required checked={reviewed}
+        onChange={event => setReviewed(event.target.checked)} />I checked the quantities, fractions, units, and steps.</label>}
       <div className="actions"><button disabled={busy || !!conflict}>{busy ? 'Saving…' : 'Save recipe'}</button><a className="button quiet" href={recipeUrl}>Cancel</a></div>
     </form>
-    <FlagButton context={initial ? { screen: 'Edit recipe', recipeId: initial.id, revision: base } : { screen: 'Add recipe' }} />
+    <FlagButton context={initial ? { screen: 'Edit recipe', recipeId: initial.id, revision: base } : { screen: startWithScan ? 'Scan' : 'Add recipe' }} />
   </>
 }

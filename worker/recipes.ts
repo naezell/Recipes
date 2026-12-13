@@ -43,25 +43,22 @@ function validatedFields(value: unknown): RecipeFields {
   }
 }
 
-function decodePhotos(value: unknown) {
-  if (!Array.isArray(value) || value.length > MAX_PHOTOS) throw new HttpError(400, 'Attach up to four photos.')
-  return value.map(photo => {
-    const prefix = 'data:image/jpeg;base64,'
-    if (typeof photo !== 'string' || !photo.startsWith(prefix) || photo.length > prefix.length + Math.ceil(PHOTO_BYTES / 3) * 4) {
-      throw new HttpError(400, 'Each photo must be a compressed JPEG within the size limit.')
-    }
-    let bytes: Uint8Array<ArrayBuffer>
-    try {
-      bytes = Uint8Array.from(atob(photo.slice(prefix.length)), char => char.charCodeAt(0))
-    } catch {
-      throw new HttpError(400, 'A photo could not be read.')
-    }
-    if (bytes.length > PHOTO_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
-        bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) {
-      throw new HttpError(400, 'A photo is not a complete JPEG within the size limit.')
-    }
-    return bytes.buffer
-  })
+export function decodePhoto(photo: unknown) {
+  const prefix = 'data:image/jpeg;base64,'
+  if (typeof photo !== 'string' || !photo.startsWith(prefix) || photo.length > prefix.length + Math.ceil(PHOTO_BYTES / 3) * 4) {
+    throw new HttpError(400, 'Each photo must be a compressed JPEG within the size limit.')
+  }
+  let bytes: Uint8Array<ArrayBuffer>
+  try {
+    bytes = Uint8Array.from(atob(photo.slice(prefix.length)), char => char.charCodeAt(0))
+  } catch {
+    throw new HttpError(400, 'A photo could not be read.')
+  }
+  if (bytes.length > PHOTO_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff ||
+      bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) {
+    throw new HttpError(400, 'A photo is not a complete JPEG within the size limit.')
+  }
+  return bytes.buffer
 }
 
 export async function cookbook(request: Request, db: D1Database) {
@@ -78,7 +75,9 @@ export async function cookbook(request: Request, db: D1Database) {
   }
   const content = JSON.stringify(validatedFields(body.recipe))
   const rawText = boundedString(body.rawText ?? '', 40_000, 'Import text')
-  const photos = decodePhotos(body.photos ?? [])
+  const inputs = body.photos ?? []
+  if (!Array.isArray(inputs) || inputs.length > MAX_PHOTOS) throw new HttpError(400, 'Attach up to four photos.')
+  const photos = inputs.map(decodePhoto)
   const id = crypto.randomUUID()
   // Only the winning creation key owns this candidate ID, so a retry cannot add or change its pages.
   const result = await db.batch<{ id: string }>([

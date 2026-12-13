@@ -41,6 +41,16 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
     <div className="no-print">
       {data.revision !== data.latestRevision && <button type="button" className="secondary" disabled={busy} onClick={restore}>Restore as new version</button>}
       <ErrorText>{actionError}</ErrorText>
+      {data.photoCount > 0 && <details className="panel">
+        <summary>Source photos ({data.photoCount})</summary>
+        <ol className="source-list">
+          {Array.from({ length: data.photoCount }, (_, index) => <li key={index}>
+            <a href={`/api${path}/photos/${index + 1}`} target="_blank" rel="noreferrer">
+              <img className="source-image" loading="lazy" src={`/api${path}/photos/${index + 1}`} alt={`Source photo ${index + 1}`} />
+            </a>
+          </li>)}
+        </ol>
+      </details>}
       <details className="panel">
         <summary>Version history</summary>
         <ul className="history">{data.history.map(version => <li key={version.revision}>
