@@ -62,19 +62,23 @@ async function reportBody(request: Request) {
   return { body, category, comment }
 }
 
-export async function guestReport(request: Request, db: D1Database, key?: string) {
+export async function guestReport(request: Request, db: D1Database, key?: string, position?: number) {
   const token = guestToken(request)
   const { category, comment } = await reportBody(request)
-  if (!await db.prepare('SELECT 1 FROM share_links WHERE token = ? AND revoked_at IS NULL').bind(token).first()) {
-    throw invalidShare()
-  }
+  const target = position === undefined
+    ? `FROM share_links l JOIN recipe_versions v ON v.recipe_id = l.recipe_id AND v.revision = l.revision
+       WHERE l.token = ? AND l.revoked_at IS NULL`
+    : `FROM collection_links l JOIN collection_link_recipes m ON l.id = m.link_id
+       JOIN recipe_versions v ON v.recipe_id = m.recipe_id AND v.revision = m.revision
+       WHERE l.token = ? AND l.revoked_at IS NULL AND m.position = ?`
+  const values = position === undefined ? [token] : [token, position]
+  if (!await db.prepare(`SELECT 1 ${target}`).bind(...values).first()) throw invalidShare()
   const address = request.headers.get('CF-Connecting-IP') ?? 'local'
   await rateLimit(db, `guest-ip:${key}:${address}`, 10, 60 * 60_000)
   await rateLimit(db, `guest-link:${token}`, 20, 60 * 60_000)
   const result = await db.prepare(`INSERT INTO problem_reports (id, category, comment, screen, recipe_id, revision, recipe_title)
-    SELECT ?, ?, ?, 'Shared recipe', l.recipe_id, l.revision, json_extract(v.content, '$.title')
-    FROM share_links l JOIN recipe_versions v ON v.recipe_id = l.recipe_id AND v.revision = l.revision
-    WHERE l.token = ? AND l.revoked_at IS NULL`).bind(crypto.randomUUID(), category, comment, token).run()
+    SELECT ?, ?, ?, ?, v.recipe_id, v.revision, json_extract(v.content, '$.title') ${target}`)
+    .bind(crypto.randomUUID(), category, comment, position === undefined ? 'Shared recipe' : 'Shared cookbook', ...values).run()
   if (!result.meta.changes) throw invalidShare()
   return json({ saved: true }, 201)
 }
@@ -87,7 +91,7 @@ export async function ownerReports(request: Request, db: D1Database) {
     return json(reports.results)
   }
   const { body, category, comment } = await reportBody(request)
-  const screen = reportScreens.find(screen => screen === body.screen && screen !== 'Shared recipe')
+  const screen = reportScreens.find(screen => screen === body.screen && screen !== 'Shared recipe' && screen !== 'Shared cookbook')
   if (!screen) throw new HttpError(400, 'Choose a valid screen.')
   const isRecipe = screen === 'Recipe' || screen === 'Edit recipe' || screen === 'Share'
   const version = isRecipe

@@ -108,3 +108,28 @@ dialog::backdrop { background: #22271fb0; }
 .photo-inputs p { margin: 0; }
 .source-image { display: block; max-width: 100%; max-height: 28rem; object-fit: contain; margin-block: .5rem; }
 .source-list { display: grid; gap: .6rem; padding-inline-start: 1.5rem; }
+.scale-control { display: grid; gap: .65rem; margin: .8rem 0 1.1rem; }
+.scale-control p { margin: 0; }
+.scale-custom { display: flex; align-items: end; gap: .6rem; flex-wrap: wrap; }
+.scale-custom label { max-width: 13rem; }
+.cook-mode { display: grid; gap: .65rem; }
+.cook-step nav { margin-top: .65rem; }
+.cook-instruction { font-size: clamp(1.2rem, 6vw, 1.65rem); white-space: pre-wrap; }
+.simple-list { padding: 0; list-style: none; }
+.check input { flex: 0 0 auto; }
+.planning { display: grid; gap: .65rem; margin-block: .65rem; }
+.planning h2, .planning p, .planning ul { margin: 0; }
+.planning li a { display: inline-flex; align-items: center; min-height: 44px; }
+.grocery-row { justify-content: space-between; gap: .3rem; border-bottom: 1px solid var(--border); }
+.grocery-done { text-decoration: line-through; color: var(--muted); }
+.cooking-entry { margin-block: .55rem; }
+.collection-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; margin-block: .55rem; }
+.collection-row a { overflow-wrap: anywhere; }
+.collection-link { border-top: 1px solid var(--border); padding-block: .5rem; }
+.book-content { margin-block: 1rem; }
+.book-recipe { border-top: 1px solid var(--border); padding-block: 1.2rem; }
+.book-recipe h3 { font-size: 1.65rem; }
+@media print {
+  .book-recipe { break-before: page; border: 0; padding: 0; }
+  .book-recipe img { max-height: 5in; }
+}

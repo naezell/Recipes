@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { FIELD_LIMITS, LINE_LIMITS, MAX_PHOTOS, PHOTO_BYTES, type RecipeFields } from '../src/recipe'
+import { recipeSource } from './web-import'
 import { boundedString, HttpError, json, positiveInteger, privateHeaders, readJson } from './http'
 
 interface VersionRow {
@@ -7,11 +8,12 @@ interface VersionRow {
   revision: number
   favorite: number
   content: string
+  sourceUrl: string
 }
 
 const parse = (row: VersionRow): RecipeFields => JSON.parse(row.content)
 const card = (row: VersionRow) => ({ ...parse(row), id: row.id, revision: row.revision, favorite: Boolean(row.favorite) })
-const versionQuery = `SELECT r.id, r.favorite, v.revision, v.content FROM recipes r
+const versionQuery = `SELECT r.id, r.favorite, v.revision, v.content, r.source_url AS sourceUrl FROM recipes r
   JOIN recipe_versions v ON v.recipe_id = r.id`
 const latest = '(SELECT MAX(revision) FROM recipe_versions WHERE recipe_id = r.id)'
 
@@ -26,7 +28,7 @@ export async function getVersion(db: D1Database, id: string, revision?: number) 
   return row
 }
 
-function validatedFields(value: unknown): RecipeFields {
+export function validatedFields(value: unknown): RecipeFields {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'Enter a recipe.')
   const input = value as Record<string, unknown>
   const title = boundedString(input.title, FIELD_LIMITS.title, 'Title')
@@ -78,6 +80,7 @@ export async function cookbook(request: Request, db: D1Database) {
     throw new HttpError(400, 'The save key is invalid.')
   }
   const content = JSON.stringify(validatedFields(body.recipe))
+  const source = recipeSource(body.sourceUrl ?? '')
   const rawText = boundedString(body.rawText ?? '', 40_000, 'Import text')
   const inputs = body.photos ?? []
   if (!Array.isArray(inputs) || inputs.length > MAX_PHOTOS) throw new HttpError(400, 'Attach up to four photos.')
@@ -85,8 +88,8 @@ export async function cookbook(request: Request, db: D1Database) {
   const id = crypto.randomUUID()
   // Only the winning creation key owns this candidate ID, so a retry cannot add or change its pages.
   const result = await db.batch<{ id: string }>([
-    db.prepare('INSERT INTO recipes (id, creation_key, raw_text) VALUES (?, ?, ?) ON CONFLICT(creation_key) DO NOTHING')
-      .bind(id, key, rawText),
+    db.prepare('INSERT INTO recipes (id, creation_key, raw_text, source_url) VALUES (?, ?, ?, ?) ON CONFLICT(creation_key) DO NOTHING')
+      .bind(id, key, rawText, source),
     db.prepare('INSERT INTO recipe_versions (recipe_id, revision, content) SELECT id, 1, ? FROM recipes WHERE id = ?')
       .bind(content, id),
     ...photos.map((photo, index) => db.prepare(
@@ -108,7 +111,7 @@ export async function recipeDetail(db: D1Database, id: string, revision?: number
   if (!row) throw new HttpError(404, 'Recipe version not found.')
   const history = historyRows.results as { revision: number; savedAt: string }[]
   const [photos] = photoRows.results as { total: number }[]
-  return json({ ...card(row), latestRevision: history[0].revision, history, photoCount: photos.total })
+  return json({ ...card(row), latestRevision: history[0].revision, history, photoCount: photos.total, sourceUrl: row.sourceUrl })
 }
 
 export async function saveVersion(request: Request, db: D1Database, id: string, restore: boolean) {
@@ -142,4 +145,22 @@ export async function sourcePhoto(db: D1Database, id: string, page: number) {
     .bind(id, page).first<number[]>('image')
   if (!image) throw new HttpError(404, 'Photo not found.')
   return new Response(Uint8Array.from(image), { headers: { ...privateHeaders, 'Content-Type': 'image/jpeg' } })
+}
+
+export async function bulkTag(request: Request, db: D1Database) {
+  const { ids, tag: input } = await readJson(request, 12_000)
+  const tag = boundedString(input, FIELD_LIMITS.tags, 'Tag')
+  if (!tag || tag.includes(',') || !Array.isArray(ids) || !ids.length || ids.length > 100 ||
+      ids.some(id => typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id))) {
+    throw new HttpError(400, 'Select up to 100 recipes and enter one tag without a comma.')
+  }
+  const result = await db.prepare(`INSERT INTO recipe_versions (recipe_id, revision, content)
+    SELECT v.recipe_id, v.revision + 1, json_insert(v.content, '$.tags[#]', ?)
+    FROM recipe_versions v
+    WHERE v.recipe_id IN (SELECT value FROM json_each(?))
+    AND v.revision = (SELECT MAX(revision) FROM recipe_versions WHERE recipe_id = v.recipe_id)
+    AND json_array_length(v.content, '$.tags') < ?
+    AND NOT EXISTS (SELECT 1 FROM json_each(v.content, '$.tags') WHERE value = ? COLLATE NOCASE)`)
+    .bind(tag, JSON.stringify(ids), LINE_LIMITS.tags, tag).run()
+  return json({ updated: result.meta.changes })
 }

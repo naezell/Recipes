@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, message } from './api'
+import { BookPrint, CollectionPage, CollectionsPage } from './collections'
 import { Cookbook } from './cookbook'
 import { Detail } from './detail'
 import { EditorPage } from './editor'
 import { ErrorText, useData } from './ui'
 import { FlagButton, ReportInbox } from './reports'
+import { PlanPage } from './plan'
 import { GuestPage } from './sharing'
 import './styles.css'
 
@@ -44,6 +46,7 @@ function OwnerApp() {
   }, [])
   const { pathname, search } = location
   const recipe = pathname.match(/^\/recipes\/([a-f0-9-]{36})(\/edit)?$/)
+  const collection = pathname.match(/^\/collections\/([a-f0-9-]{36})(\/print)?$/)
   const revision = new URLSearchParams(search).get('revision')
   async function logout() {
     setLogoutError('')
@@ -55,7 +58,7 @@ function OwnerApp() {
   return <>
     <header className="masthead no-print"><div className="wrap">
       <a className="brand" href="/" aria-label="Recipe Box cookbook"><span aria-hidden="true" className="brand-icon">✦</span>Recipe Box</a>
-      {data?.signedIn && <nav aria-label="Cookbook"><a className="button quiet" href="/reports">Reports</a><button type="button" className="quiet" disabled={busy} onClick={logout}>Sign out</button></nav>}
+      {data?.signedIn && <nav aria-label="Cookbook"><a className="button quiet" href="/collections">Collections</a><a className="button quiet" href="/plan">Plan &amp; shop</a><a className="button quiet" href="/reports">Reports</a><button type="button" className="quiet" disabled={busy} onClick={logout}>Sign out</button></nav>}
     </div></header>
     <main className="wrap">
       <ErrorText>{error || logoutError}</ErrorText>
@@ -64,7 +67,9 @@ function OwnerApp() {
       {data?.signedIn && <>
         {pathname !== '/' && <a className="back no-print" href="/">← My cookbook</a>}
         {pathname === '/' ? <Cookbook /> : pathname === '/new' ? <EditorPage /> : recipe?.[2] ? <EditorPage id={recipe[1]} />
-          : recipe ? <Detail id={recipe[1]} revision={revision} /> : pathname === '/reports' ? <ReportInbox />
+          : recipe ? <Detail id={recipe[1]} revision={revision} /> : pathname === '/reports' ? <ReportInbox /> : pathname === '/plan' ? <PlanPage />
+            : pathname === '/collections' ? <CollectionsPage />
+            : collection?.[2] ? <BookPrint id={collection[1]} /> : collection ? <CollectionPage id={collection[1]} />
             : <><h1>Page not found</h1><FlagButton context={{ screen: 'Page not found' }} /></>}
       </>}
     </main>

@@ -1,6 +1,6 @@
 # Recipe Box
 
-Recipe Box is a private household cookbook for saving family recipes, keeping their original versions, and sharing individual recipes. The owner signs in with one household passphrase on each device. Recipients open shared links without an account.
+Recipe Box is a private household cookbook for saving family recipes, keeping their original versions, and sharing recipes or family collections. The owner signs in with one household passphrase on each device. Recipients open shared links without an account.
 
 ## Local development
 
@@ -31,11 +31,25 @@ The first reviewed save is revision 1, the **Original**. Cookbook links open the
 
 Each share link captures the version shown in the preview and the checkbox setting at the moment the link is created. **Include my notes** starts unchecked each time. Active links can be copied, sent using the device share sheet where available, or revoked individually. Keep the full URL, including the part after `#`, when copying a link. The browser sends the token in an authorization header. Owner-only data, including source photos and raw import text, stays outside the shared recipe response. Problem reports from guests record the exact shared revision in the owner's Reports inbox.
 
-## Photo import
+## Cooking, groceries, and meal queue
+
+Choose a preset or enter a custom multiplier in **Scale recipe**. Scaling recalculates recognized amounts and yield for that view. Grocery selection and Cook Mode use those amounts. The saved recipe, original, and version history retain the recipe as entered. Cook Mode keeps the current step, ingredient checklist, and timer deadlines in the current browser tab. Explicit step amounts are adjusted when the ingredient and unit can be matched. Keep the app open for the timer sound.
+
+**Plan & shop** holds an optional-date meal queue, a household grocery list, and private **Made it** entries tied to the recipe revision cooked. Compatible grocery amounts combine, and the plain-text list is available for copying or sharing. Cooking-entry photos and notes stay private.
+
+## Family collections and backup
+
+Add recipes under **Collections**. Choose current versions or originals when previewing a printable cookbook or creating a revocable, account-free link. Notes and source-card images are separate opt-ins and start off. Use the browser print dialog to save a PDF.
+
+A private ZIP backup includes recipe revisions, notes, source photos, collections, the meal queue, and cooking entries. Restore adds missing records and can be retried safely. Existing recipes and collections retain their data. Active share links, grocery items, and account sessions are outside the backup.
+
+## Photo and website import
 
 Choose up to four pages. The app uses the browser's image decoder for orientation and supports JPEG, PNG, WebP, and HEIC/HEIF where the browser can decode those formats. Rotate and reorder pages before scanning. Recipe Box compresses photos to JPEG and strips image metadata during conversion. The source pages remain available to the owner after saving.
 
-Printed OCR runs in the browser using the Tesseract worker, WASM, and English data copied from locked npm packages during installation. Use **Fill recipe draft** to transfer recognized fields, then compare them with the source photos. Use **Paste text** for copied recipes or text from iPhone Live Text. **Enter manually** keeps any attached photos.
+Printed OCR runs in the browser using the Tesseract worker, WASM, and English data copied from locked npm packages during installation. Use **Fill recipe draft** to transfer recognized fields, then compare them with the source photos. Use **Paste text** for copied recipes or text from iPhone Live Text. **Enter manually** keeps any attached photos. **Scan a stack** groups up to 40 selected photos, with one to four pages per recipe. Each group uses the same review screen before it is saved.
+
+**Import website** extracts structured recipe data from supported public HTTPS pages and retains the source link. Recipe Box flags a previously saved URL and leaves the final decision to the owner. Paste or scan the recipe if the website returns no recipe data. **Tag multiple recipes** adds one tag across selected recipes while retaining the originals.
 
 ### Optional handwriting
 
@@ -56,4 +70,4 @@ npx cf deploy --no-provision --secrets-file "$RECIPE_BOX_SECRETS_FILE"
 
 The local migration command always targets the checked-in development UUID. The deployment configuration reads the production UUID from the exported `RECIPE_BOX_D1_ID` environment variable. Rotate `COOKBOOK_KEY` by deploying a newly generated value. Sessions tied to the previous key become invalid immediately and each device signs in again. Use a newly generated key for each rotation. Production should use HTTPS for the secure cookie, share sheet, and clipboard access.
 
-The browser acceptance suite covers Chromium. Before launch, check physical iPhone Safari camera capture, HEIC and rotated photos, a full four-page OCR import, Live Text paste, Messages delivery and opening as a guest, the keyboard and dialog focus, and guest printing.
+The browser acceptance suite covers Chromium. Check physical iPhone Safari camera capture, HEIC and rotated photos, a full four-page OCR import, Live Text paste, Messages delivery and opening as a guest, the keyboard and dialog focus, and guest printing.

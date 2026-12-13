@@ -6,7 +6,7 @@ export const passphrase = 'synthetic-test-cookbook-key-ample-length'
 const root = new URL('../', import.meta.url)
 const output = new URL('.cloudflare/output/v1/workers/default/', root)
 
-export async function localWorker({ port = 0, key = passphrase } = {}) {
+export async function localWorker({ port = 0, key = passphrase, outboundService } = {}) {
   const config = JSON.parse(await readFile(new URL('worker.config.json', output), 'utf8'))
   const runtime = new Miniflare(convertV4MiniflareOptions({
     cf: false, host: '127.0.0.1', port,
@@ -16,6 +16,7 @@ export async function localWorker({ port = 0, key = passphrase } = {}) {
       modules: true,
       scriptPath: fileURLToPath(new URL(`bundle/${config.manifest.mainModule}`, output)),
       bindings: { COOKBOOK_KEY: key },
+      ...(outboundService ? { outboundService } : {}),
       d1Databases: { DB: config.env.DB.id },
       assets: {
         directory: fileURLToPath(new URL('assets/', output)),

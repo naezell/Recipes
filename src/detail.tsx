@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { api, message } from './api'
+import { CookMode, ScaleControl, scaledRecipe } from './cook-mode'
+import type { CookingEntry } from './household'
+import { GroceryPicker, LogEntries, MadeIt, QueueControls } from './plan'
+import { normalScale, scaleText } from './quantities'
 import { Favorite } from './cookbook'
 import type { RecipeDetail } from './recipe'
 import { FlagButton } from './reports'
@@ -12,6 +16,12 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [scale, setScale] = useState(normalScale)
+  const [cooking, setCooking] = useState(false)
+  const [groceries, setGroceries] = useState(false)
+  const [made, setMade] = useState(false)
+  const [logged, setLogged] = useState(false)
+  const log = useData<CookingEntry[]>(`${path}/cooked`)
   if (error) return <ErrorText>{error}</ErrorText>
   if (!data) return <p role="status">Opening recipe…</p>
   const current = data
@@ -30,17 +40,32 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
       <a className="button secondary" aria-current={revision === '1' ? 'page' : undefined} href={`${path}?revision=1`}>Original</a>
       <span>Version {data.revision}</span>
     </div>
-    <RecipeContent recipe={data} />
+    <ScaleControl scale={scale} onChange={setScale} />
+    <RecipeContent recipe={scaledRecipe(data, scale)} />
+    {data.sourceUrl && <p className="no-print"><a href={data.sourceUrl} target="_blank" rel="noreferrer">Original website</a></p>}
     <div className="actions detail-actions no-print">
-      <a className="button" href={`${path}/edit`}>Edit</a>
+      <button type="button" onClick={event => { event.currentTarget.focus(); setCooking(true) }}>Start cooking</button>
+      <a className="button secondary" href={`${path}/edit`}>Edit</a>
       <button type="button" className="secondary" onClick={event => { event.currentTarget.focus(); setSharing(true) }}>Share</button>
       <button type="button" className="secondary" onClick={() => print()}>Print</button>
+      {data.ingredients.length > 0 && <button type="button" className="secondary" onClick={event => { event.currentTarget.focus(); setGroceries(true) }}>Add to groceries</button>}
+      <button type="button" className="secondary" onClick={event => { event.currentTarget.focus(); setMade(true) }}>Made it</button>
       <Favorite recipe={data} onChange={favorite => setData({ ...data, favorite })} />
     </div>
+    {cooking && <CookMode recipe={data} scale={scale} storageKey={`cook:${id}:${data.revision}`} close={() => setCooking(false)} onMade={() => { setCooking(false); setMade(true) }} />}
+    {groceries && <GroceryPicker lines={scaledRecipe(data, scale).ingredients} close={() => setGroceries(false)} />}
+    {made && <MadeIt recipe={data} scale={scaleText(scale)} close={() => setMade(false)} onSaved={entries => { log.setData(entries); setLogged(true) }} />}
     {sharing && <ShareDialog recipe={data} close={() => setSharing(false)} />}
     <div className="no-print">
       {data.revision !== data.latestRevision && <button type="button" className="secondary" disabled={busy} onClick={restore}>Restore as new version</button>}
       <ErrorText>{actionError}</ErrorText>
+      {logged && <p role="status">Cooking entry saved.</p>}
+      <QueueControls recipeId={id} />
+      <details className="panel">
+        <summary>Cooking history</summary>
+        <ErrorText>{log.error}</ErrorText>
+        {log.data && <LogEntries entries={log.data} />}
+      </details>
       {data.photoCount > 0 && <details className="panel">
         <summary>Source photos ({data.photoCount})</summary>
         <ol className="source-list">

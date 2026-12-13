@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, ApiError, message } from './api'
+import { preparePhoto } from './photos'
 import { blankRecipe, FIELD_LIMITS, type RecipeDetail, type RecipeFields } from './recipe'
 import { ImportPanel, type ImportDraft } from './import-panel'
 import { FlagButton } from './reports'
@@ -17,7 +18,7 @@ const toDraft = (recipe: RecipeFields): EditFields => ({
 const lines = (value: string, separator: string) => value.split(separator).map(line => line.trim()).filter(Boolean)
 
 export function EditorPage({ id }: { id?: string }) {
-  return id ? <ExistingEditor id={id} /> : <Editor />
+  return id ? <ExistingEditor id={id} /> : new URLSearchParams(location.search).get('batch') === '1' ? <BatchEditor /> : <Editor />
 }
 function ExistingEditor({ id }: { id: string }) {
   const { data, error } = useData<RecipeDetail>(`/recipes/${id}`)
@@ -25,17 +26,18 @@ function ExistingEditor({ id }: { id: string }) {
   return data ? <Editor initial={data} /> : <p role="status">Opening recipe…</p>
 }
 
-function Editor({ initial }: { initial?: RecipeDetail }) {
+function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; pages?: string[]; onSaved?: (id: string) => void }) {
   const [draft, setDraft] = useState(() => toDraft(initial ?? blankRecipe))
   const [base, setBase] = useState(initial?.revision)
   const [creationKey] = useState(() => crypto.randomUUID())
   const [conflict, setConflict] = useState<RecipeDetail>()
   const [busy, setBusy] = useState(false)
+  const [importBusy, setImportBusy] = useState(false)
   const [error, setError] = useState('')
-  const [source, setSource] = useState<ImportDraft>({ photos: [], rawText: '' })
-  const [reviewNeeded, setReviewNeeded] = useState(false)
+  const [source, setSource] = useState<ImportDraft>({ photos: pages, rawText: '' })
+  const [reviewNeeded, setReviewNeeded] = useState(pages.length > 0)
   const [reviewed, setReviewed] = useState(false)
-  const startWithScan = new URLSearchParams(location.search).get('scan') === '1'
+  const startWithScan = pages.length > 0 || new URLSearchParams(location.search).get('scan') === '1'
   const recipeUrl = initial ? `/recipes/${initial.id}` : '/'
 
   function change(field: keyof EditFields, value: string) {
@@ -45,7 +47,7 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || conflict || (reviewNeeded && !reviewed)) return
+    if (busy || importBusy || conflict || (reviewNeeded && !reviewed)) return
     setBusy(true)
     setError('')
     const recipe: RecipeFields = {
@@ -57,7 +59,8 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
         location.assign(recipeUrl)
       } else {
         const result = await api<{ id: string }>('/recipes', 'POST', { creationKey, recipe, ...source })
-        location.assign(`/recipes/${result.id}`)
+        if (onSaved) onSaved(result.id)
+        else location.assign(`/recipes/${result.id}`)
       }
     } catch (error) {
       setError(message(error))
@@ -71,12 +74,13 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
   return <>
     <h1>{initial ? 'Edit recipe' : 'Add recipe'}</h1>
     <form className="editor" onSubmit={submit}>
-      {!initial && <ImportPanel value={source} locked={busy} onChange={setSource} startWithScan={startWithScan}
+      {!initial && <ImportPanel value={source} locked={busy} onChange={setSource} onBusy={setImportBusy} startWithScan={startWithScan}
         onReview={needed => { setReviewNeeded(needed); setReviewed(false) }}
         apply={recipe => setDraft(current => ({
           ...current, title: recipe.title || current.title, ingredients: recipe.ingredients.length ? recipe.ingredients.join('\n') : current.ingredients,
           directions: recipe.directions.length ? recipe.directions.join('\n') : current.directions,
           yield: recipe.yield || current.yield, totalTime: recipe.totalTime || current.totalTime,
+          category: recipe.category || current.category,
         }))} />}
       <label>Title<input required maxLength={FIELD_LIMITS.title} value={draft.title} onChange={event => change('title', event.target.value)} /></label>
       <div className="field-grid">
@@ -97,8 +101,77 @@ function Editor({ initial }: { initial?: RecipeDetail }) {
       </section>}
       {reviewNeeded && <label className="check"><input type="checkbox" required checked={reviewed}
         onChange={event => setReviewed(event.target.checked)} />I checked the quantities, fractions, units, and steps.</label>}
-      <div className="actions"><button disabled={busy || !!conflict}>{busy ? 'Saving…' : 'Save recipe'}</button><a className="button quiet" href={recipeUrl}>Cancel</a></div>
+      <div className="actions"><button disabled={busy || importBusy || !!conflict}>{busy ? 'Saving…' : 'Save recipe'}</button><a className="button quiet" href={recipeUrl}>Cancel</a></div>
     </form>
     <FlagButton context={initial ? { screen: 'Edit recipe', recipeId: initial.id, revision: base } : { screen: startWithScan ? 'Scan' : 'Add recipe' }} />
+  </>
+}
+
+function BatchEditor() {
+  const [files, setFiles] = useState<File[]>([])
+  const [perRecipe, setPerRecipe] = useState(1)
+  const [cursor, setCursor] = useState(0)
+  const [pages, setPages] = useState<string[]>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState<string[]>([])
+  const [finished, setFinished] = useState(false)
+  async function open(index: number) {
+    if (index >= files.length) { setFinished(true); setPages(undefined); return }
+    setBusy(true)
+    setError('')
+    setPages(undefined)
+    setCursor(index)
+    const next: string[] = []
+    const errors: string[] = []
+    for (const file of files.slice(index, index + perRecipe)) {
+      try { next.push(await preparePhoto(file)) }
+      catch (error) { errors.push(`${file.name}: ${message(error)}`) }
+    }
+    setPages(next)
+    setError(errors.join(' '))
+    setBusy(false)
+    window.scrollTo({ top: 0 })
+  }
+  function move(index: number, offset: number) {
+    const next = [...files]
+    ;[next[index], next[index + offset]] = [next[index + offset], next[index]]
+    setFiles(next)
+  }
+  if (finished) return <>
+    <h1>Batch complete</h1><p role="status">Saved {saved.length} recipes from this batch.</p>
+    <a className="button" href="/">Open my cookbook</a>
+  </>
+  if (busy) return <p role="status">Preparing recipe {Math.floor(cursor / perRecipe) + 1}…</p>
+  if (pages) return <>
+    <div className="panel actions">
+      <strong>Recipe {Math.floor(cursor / perRecipe) + 1} of {Math.ceil(files.length / perRecipe)}</strong>
+      <button type="button" className="quiet" onClick={() => {
+        if (confirm('Skip this recipe and move to the next group of photos?')) void open(cursor + perRecipe)
+      }}>Skip recipe</button>
+    </div>
+    <ErrorText>{error}</ErrorText>
+    <Editor key={cursor} pages={pages} onSaved={id => { setSaved(current => [...current, id]); void open(cursor + perRecipe) }} />
+  </>
+  return <>
+    <h1>Scan a stack</h1>
+    <p>Choose up to 40 photos. Put them in recipe order, then review one recipe at a time.</p>
+    <label>Choose recipe card photos<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple
+      onChange={event => {
+        const chosen = Array.from(event.target.files ?? [])
+        setFiles(chosen.slice(0, 40))
+        setError(chosen.length > 40 ? 'The first 40 photos were added. Save these before adding the rest.' : '')
+      }} /></label>
+    <ErrorText>{error}</ErrorText>
+    <label>Pages per recipe<select value={perRecipe} onChange={event => setPerRecipe(Number(event.target.value))}>
+      {[1, 2, 3, 4].map(count => <option key={count} value={count}>{count}</option>)}
+    </select></label>
+    <ol>{files.map((file, index) => <li className="collection-row" key={index}>
+      <span>{file.name}</span><div className="actions">
+        <button type="button" className="quiet" disabled={index === 0} onClick={() => move(index, -1)}>Earlier</button>
+        <button type="button" className="quiet" disabled={index === files.length - 1} onClick={() => move(index, 1)}>Later</button>
+      </div>
+    </li>)}</ol>
+    <button type="button" disabled={!files.length} onClick={() => void open(0)}>Review batch</button>
   </>
 }

@@ -1,44 +1,12 @@
 import { useEffect, useState } from 'react'
+import { GuestBook } from './collections'
+import { CookMode, ScaleControl, scaledRecipe } from './cook-mode'
+import { normalScale } from './quantities'
 import { api, message } from './api'
 import { sharedRecipe, type RecipeDetail, type SharedRecipe, type ShareLink } from './recipe'
+import { LinkControls } from './share-controls'
 import { FlagButton } from './reports'
 import { ErrorText, Modal, RecipeContent, useData } from './ui'
-
-const shareUrl = (token: string) => `${location.origin}/share#${token}`
-
-function LinkControls({ link, title, onRevoke }: { link: ShareLink; title: string; onRevoke?: () => void }) {
-  const [feedback, setFeedback] = useState('')
-  const [manualCopy, setManualCopy] = useState(false)
-  const url = shareUrl(link.token)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url)
-      setFeedback('Link copied.')
-    } catch {
-      setManualCopy(true)
-      setFeedback('Select the link below to copy it.')
-    }
-  }
-  async function share() {
-    try {
-      await navigator.share({ title, url })
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setManualCopy(true)
-        setFeedback('Share the link below.')
-      }
-    }
-  }
-  return <>
-    <div className="actions">
-      {typeof navigator.share === 'function' && <button type="button" className="secondary" onClick={share}>Send link</button>}
-      <button type="button" className="secondary" onClick={copy}>Copy link</button>
-      {onRevoke && <button type="button" className="quiet" onClick={onRevoke}>Revoke</button>}
-    </div>
-    {manualCopy && <label>Share link<input readOnly value={url} onFocus={event => event.target.select()} /></label>}
-    {feedback && <p className="metadata" role="status">{feedback}</p>}
-  </>
-}
 
 export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: () => void }) {
   const base = `/recipes/${recipe.id}`
@@ -121,7 +89,8 @@ export function GuestPage() {
   return <>
     <header className="masthead no-print"><div className="wrap"><span className="brand">Recipe Box</span></div></header>
     <main className="wrap">
-      {/^[a-f0-9]{64}$/.test(token) ? <GuestRecipe key={token} token={token} />
+      {/^[a-f0-9]{64}$/.test(token) ? (new URLSearchParams(location.search).get('collection') === '1'
+        ? <GuestBook key={token} token={token} /> : <GuestRecipe key={token} token={token} />)
         : <p role="alert">This recipe link is unavailable or was revoked.</p>}
     </main>
   </>
@@ -129,13 +98,18 @@ export function GuestPage() {
 
 function GuestRecipe({ token }: { token: string }) {
   const { data, error } = useData<SharedRecipe>('/shared', token)
+  const [scale, setScale] = useState(normalScale)
+  const [cooking, setCooking] = useState(false)
   if (error) return <ErrorText>{error}</ErrorText>
   if (!data) return <p role="status">Opening shared recipe…</p>
   return <>
-    <RecipeContent recipe={data} />
+    <ScaleControl scale={scale} onChange={setScale} />
+    <RecipeContent recipe={scaledRecipe(data, scale)} />
     <div className="actions detail-actions no-print">
+      <button type="button" onClick={event => { event.currentTarget.focus(); setCooking(true) }}>Start cooking</button>
       <button className="secondary" type="button" onClick={() => print()}>Print</button>
       <FlagButton context={{ screen: 'Shared recipe' }} token={token} />
     </div>
+    {cooking && <CookMode recipe={data} scale={scale} close={() => setCooking(false)} />}
   </>
 }

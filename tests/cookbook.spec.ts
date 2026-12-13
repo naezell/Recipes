@@ -102,7 +102,7 @@ test('owner and guest flows, revision conflicts, note options and reports at 320
     await other.getByLabel('Category').selectOption('Unclear step')
     await other.getByRole('textbox', { name: 'What happened?', exact: true }).fill('How long should this bake?')
     await other.getByRole('button', { name: 'Send report' }).click()
-    await expect(other.getByRole('status')).toHaveText('Saved. Thank you!')
+    await expect(other.getByRole('dialog').getByRole('status')).toHaveText('Saved. Thank you!')
     await other.goto(new URL('/reports', recipeUrl).href)
     await expect(other.getByRole('heading', { name: 'Open your cookbook' })).toBeVisible()
 

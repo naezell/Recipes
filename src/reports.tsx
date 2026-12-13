@@ -7,6 +7,7 @@ interface Context {
   screen: ReportScreen
   recipeId?: string
   revision?: number
+  position?: number
 }
 
 export function FlagButton({ context, token }: { context: Context; token?: string }) {
@@ -28,7 +29,8 @@ function FlagForm({ context, token, close }: { context: Context; token?: string;
     setBusy(true)
     setError('')
     try {
-      await api(token ? '/shared/reports' : '/reports', 'POST',
+      const path = context.position ? `/shared/collection/${context.position}/report` : '/shared/reports'
+      await api(token ? path : '/reports', 'POST',
         token ? { category, comment } : { ...context, category, comment }, token)
       setSent(true)
     } catch (error) { setError(message(error)) }

@@ -18,6 +18,7 @@ export interface RecipeDetail extends RecipeCard {
   latestRevision: number
   history: { revision: number; savedAt: string }[]
   photoCount: number
+  sourceUrl: string
 }
 
 export const MAX_PHOTOS = 4
@@ -49,7 +50,7 @@ export function sharedRecipe(recipe: RecipeFields, includeNotes: boolean): Share
 }
 
 export const reportCategories = ['Wrong quantity', 'Unclear step', 'Scan mistake', 'App issue'] as const
-export const reportScreens = ['Cookbook', 'Add recipe', 'Scan', 'Recipe', 'Edit recipe', 'Share', 'Reports', 'Shared recipe', 'Page not found'] as const
+export const reportScreens = ['Cookbook', 'Add recipe', 'Scan', 'Recipe', 'Edit recipe', 'Share', 'Reports', 'Shared recipe', 'Shared cookbook', 'Collections', 'Collection', 'Print cookbook', 'Plan & shop', 'Page not found'] as const
 export type ReportScreen = typeof reportScreens[number]
 export type ReportStatus = 'open' | 'resolved'
 export interface ProblemReport {
