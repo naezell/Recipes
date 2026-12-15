@@ -22,7 +22,7 @@ export async function rotatePhoto(source: string) {
   return compressedJpeg(await openImage(source), true)
 }
 
-function openImage(source: string): Promise<HTMLImageElement> {
+export function openImage(source: string): Promise<HTMLImageElement> {
   const image = new Image()
   return new Promise((resolve, reject) => {
     image.onload = () => resolve(image)

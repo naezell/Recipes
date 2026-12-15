@@ -177,19 +177,19 @@ test('owner and guest flows, revision conflicts, note options and reports at 320
   }
 })
 
-async function card(page: Page, lines: string[]) {
-  const encoded = await page.evaluate(lines => {
+async function card(page: Page, lines: string[], dark = false) {
+  const encoded = await page.evaluate(({ lines, dark }) => {
     const canvas = document.createElement('canvas')
     canvas.width = 1200
     canvas.height = 650
     const pen = canvas.getContext('2d')!
-    pen.fillStyle = 'white'
+    pen.fillStyle = dark ? '#25252a' : 'white'
     pen.fillRect(0, 0, canvas.width, canvas.height)
-    pen.fillStyle = 'black'
+    pen.fillStyle = dark ? 'white' : 'black'
     pen.font = '52px Arial, sans-serif'
     lines.forEach((line, index) => pen.fillText(line, 75, 120 + 100 * index))
     return canvas.toDataURL('image/png').split(',')[1]
-  }, lines)
+  }, { lines, dark })
   return Buffer.from(encoded, 'base64')
 }
 
@@ -202,7 +202,7 @@ test('two printed pages are scanned locally, corrected, and stored with the orig
     if (request.url().startsWith('http') && !request.url().startsWith(baseURL!)) foreign.push(request.url())
   })
   const front = await card(page, ['Maple Pancakes', 'Ingredients', '1/2 cup flour', '1 cup milk'])
-  const back = await card(page, ['Directions', 'Whisk until smooth.', 'Cook on a hot griddle.'])
+  const back = await card(page, ['Directions', 'Whisk until smooth.', 'Cook on a hot griddle.'], true)
   await page.getByLabel('Choose photos').setInputFiles([
     { name: 'back.png', mimeType: 'image/png', buffer: back },
     { name: 'front.png', mimeType: 'image/png', buffer: front },

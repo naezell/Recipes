@@ -174,6 +174,10 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
       {mode === 'paste' && <p>Paste a recipe here. On iPhone you can copy text from a photo with Live Text.</p>}
       <label>Import text<textarea rows={5} maxLength={40_000} disabled={disabled} value={rawText}
         onChange={event => update({ ...value, rawText: event.target.value })} /></label>
+      {parsed.suspiciousIngredients.length > 0 && <div>
+        <p>Check these quantities against the source photo.</p>
+        <ul>{parsed.suspiciousIngredients.map((line, index) => <li key={index}>{line}</li>)}</ul>
+      </div>}
       {parsed.unclassified.length > 0 && <details><summary>Unsorted text to review</summary>
         <p className="report-comment">{parsed.unclassified.join('\n')}</p>
       </details>}

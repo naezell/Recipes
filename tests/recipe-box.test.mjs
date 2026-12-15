@@ -14,6 +14,37 @@ test('the import parser preserves fractions and keeps miscellaneous text for rev
   assert.deepEqual(parseRecipeText(' \n').recipe, blankRecipe)
 })
 
+test('the import parser separates screenshot metadata, rejoins wrapped lines, and flags unclear amounts', () => {
+  const result = parseRecipeText(`Categories: Dinner
+Ingredients
++ Ya c salad oll
+« 2 T soy sauce
+«1 tsalt or celery salt (try 1/2
+t)
+- 1t coarse ground pepper
+« 1 flank steak
+•
+Directions
+Mix all ingredients together in a
+flat dish. Broil 3-5 minutes
+on each side.
+
+2. Carve in thin slices
+at an angle.`)
+  assert.equal(result.recipe.title, '')
+  assert.equal(result.recipe.category, 'Dinner')
+  assert.deepEqual(result.recipe.ingredients, [
+    'Ya c salad oll', '2 T soy sauce', '1 t salt or celery salt (try 1/2 t)',
+    '1 t coarse ground pepper', '1 flank steak',
+  ])
+  assert.deepEqual(result.recipe.directions, [
+    'Mix all ingredients together in a flat dish. Broil 3-5 minutes on each side.',
+    'Carve in thin slices at an angle.',
+  ])
+  assert.deepEqual(result.suspiciousIngredients, ['Ya c salad oll'])
+  assert.deepEqual(parseRecipeText('Flank Steak\nCategories: Dinner\nIngredients\n• ¼ c salad oil').recipe.ingredients, ['¼ c salad oil'])
+})
+
 test('private APIs, atomic revisions, share allowlist, revocation, and report context in local D1', async t => {
   const { runtime, db, origin } = await localWorker()
   t.after(() => runtime.dispose())
