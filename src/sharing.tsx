@@ -52,14 +52,15 @@ export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: ()
       </label>
       <p>Anyone who receives the link can read the recipe and any notes shown in this preview.</p>
       <ErrorText>{error || (original ? originalError : latestError) || linksError}</ErrorText>
+      {created ? <section className="panel">
+        <p role="status">Link created for version {created.revision}.</p>
+        <LinkControls key={created.id} link={created} title={selected?.title ?? 'Recipe Box'} primary />
+      </section> : <div className="actions">
+        <button type="button" disabled={!selected || !links || busy} onClick={create}>{busy ? 'Working…' : 'Create link'}</button>
+      </div>}
       {selected && <section className="panel">
         <h3>Recipient preview · Version {selected.revision}</h3>
         <RecipeContent recipe={sharedRecipe(selected, notes)} heading="h3" />
-      </section>}
-      <div className="actions"><button type="button" disabled={!selected || !links || busy} onClick={create}>{busy ? 'Working…' : 'Create link'}</button></div>
-      {created && <section className="panel">
-        <p role="status">Link created for version {created.revision}.</p>
-        <LinkControls link={created} title={selected?.title ?? 'Recipe Box'} />
       </section>}
       <details className="panel">
         <summary>Active links {links ? `(${links.length})` : ''}</summary>

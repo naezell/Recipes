@@ -38,6 +38,39 @@ async function linkFromDialog(page: Page, notes: boolean) {
   return url
 }
 
+test('the share menu opens from a tap on the ready guest link and offers a copy fallback', async ({ page }) => {
+  await page.addInitScript(() => {
+    const attempts: Array<{ data: ShareData; activated: boolean }> = []
+    Object.defineProperty(window, 'shareAttempts', { value: attempts })
+    Object.defineProperty(navigator, 'share', {
+      value: async (data: ShareData) => {
+        attempts.push({ data, activated: navigator.userActivation.isActive })
+        if (attempts.length === 1) throw new DOMException('Share menu blocked', 'NotAllowedError')
+      },
+    })
+  })
+  await signIn(page)
+  await newRecipe(page, 'Share Menu Pie')
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share recipe' })
+  const response = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/shares'))
+  await dialog.getByRole('button', { name: 'Create link' }).click()
+  const link = await (await response).json() as { token: string }
+  const share = dialog.getByRole('button', { name: 'Open share menu' })
+  await expect(share).toBeInViewport()
+  const guestUrl = new URL(`/share#${link.token}`, page.url()).href
+  const shareAttempts = () => page.evaluate(() => Reflect.get(window, 'shareAttempts'))
+  expect(await shareAttempts()).toEqual([])
+  await share.click()
+  await expect(dialog.getByText('The share menu couldn’t open.', { exact: false })).toBeVisible()
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await dialog.getByRole('button', { name: 'Copy link' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(guestUrl)
+  await share.click()
+  const attempt = { data: { title: 'Share Menu Pie', url: guestUrl }, activated: true }
+  expect(await shareAttempts()).toEqual([attempt, attempt])
+})
+
 test('owner and guest flows, revision conflicts, note options and reports at 320 px', async ({ page, browser }) => {
   await signIn(page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)

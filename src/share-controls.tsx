@@ -2,10 +2,13 @@ import { useState } from 'react'
 
 const shareUrl = (token: string, collection: boolean) => `${location.origin}/share${collection ? '?collection=1' : ''}#${token}`
 
-export function LinkControls({ link, title, onRevoke, collection = false }: { link: { token: string }; title: string; onRevoke?: () => void; collection?: boolean }) {
+export function LinkControls({ link, title, onRevoke, collection = false, primary = false }: {
+  link: { token: string }; title: string; onRevoke?: () => void; collection?: boolean; primary?: boolean
+}) {
   const [feedback, setFeedback] = useState('')
   const [manualCopy, setManualCopy] = useState(false)
   const url = shareUrl(link.token, collection)
+  const canShare = typeof navigator.share === 'function'
   async function copy() {
     try {
       await navigator.clipboard.writeText(url)
@@ -20,17 +23,17 @@ export function LinkControls({ link, title, onRevoke, collection = false }: { li
       await navigator.share({ title, url })
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setManualCopy(true)
-        setFeedback('Share the link below.')
+        setFeedback('The share menu couldn’t open. Tap Copy link and paste it into a message.')
       }
     }
   }
   return <>
     <div className="actions">
-      {typeof navigator.share === 'function' && <button type="button" className="secondary" onClick={share}>Send link</button>}
-      <button type="button" className="secondary" onClick={copy}>Copy link</button>
+      {canShare && <button type="button" className={primary ? undefined : 'secondary'} onClick={share}>Open share menu</button>}
+      <button type="button" className={primary && !canShare ? undefined : 'secondary'} onClick={copy}>Copy link</button>
       {onRevoke && <button type="button" className="quiet" onClick={onRevoke}>Revoke</button>}
     </div>
+    {primary && !canShare && !feedback && <p className="metadata">Copy the link to send it in a message.</p>}
     {manualCopy && <label>Share link<input readOnly value={url} onFocus={event => event.target.select()} /></label>}
     {feedback && <p className="metadata" role="status">{feedback}</p>}
   </>
