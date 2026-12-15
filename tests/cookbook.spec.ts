@@ -39,6 +39,10 @@ async function linkFromDialog(page: Page, notes: boolean) {
 }
 
 test('the share menu opens from a tap on the ready guest link and offers a copy fallback', async ({ page }) => {
+  // Give this mobile session its own client address for the local Worker's sign-in limit.
+  await page.route('**/api/session', route => route.continue({
+    headers: { ...route.request().headers(), 'cf-connecting-ip': '192.0.2.23' },
+  }))
   await page.addInitScript(() => {
     const attempts: Array<{ data: ShareData; activated: boolean }> = []
     Object.defineProperty(window, 'shareAttempts', { value: attempts })
