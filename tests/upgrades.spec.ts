@@ -72,6 +72,27 @@ test('scale, cook, plan, and shop at iPhone width', async ({ page }) => {
   await expect(page.getByText('Use the cast iron pan.')).toBeVisible()
   await page.goto(original)
   await expect(page.getByText('1 cup flour', { exact: true })).toBeVisible()
+  await page.goto('/plan?tab=week')
+  for(const i of [0,2]){
+    await page.getByRole('button',{name:'+ Add meal'}).nth(i).click()
+    await page.getByRole('button',{name:/Family pancakes/}).click()
+    await page.getByLabel('Eating tonight').fill('6')
+    await expect(page.getByRole('heading',{name:/6 servings/})).toBeVisible()
+    await page.getByRole('button',{name:'Save meal'}).click()
+    await expect(page.locator('dialog')).toHaveCount(0)
+  }
+  await expect(page.getByRole('link',{name:'Family pancakes'})).toHaveCount(2)
+  expect(await page.evaluate(()=>document.body.scrollWidth<=window.innerWidth)).toBe(true)
+  await page.getByRole('button',{name:'Build grocery list (2)'}).click()
+  for(const checkbox of await page.getByLabel('Salt to taste').all()) await checkbox.uncheck()
+  await page.getByRole('button',{name:'Send to groceries'}).click()
+  await expect(page.getByRole('button',{name:'Build grocery list (0)'})).toBeDisabled()
+  await page.getByRole('link',{name:'Open groceries'}).click()
+  await expect(page.getByText('4 ½ cups flour',{exact:true})).toBeVisible()
+  await expect(page.getByText('Salt to taste',{exact:true})).toHaveCount(0)
+  await page.goto('/plan?tab=week')
+  await page.getByRole('link',{name:'Family pancakes'}).first().click()
+  await expect(page.getByText('6 servings',{exact:true})).toBeVisible()
 })
 
 test('collection shares, printable cookbook and backup download', async ({ page, browser, baseURL }) => {

@@ -1,3 +1,4 @@
+import { weekApi } from './week'
 import type { D1Database } from '@cloudflare/workers-types'
 import { isOwner, signIn, signOut } from './auth'
 import { HttpError, json, positiveInteger } from './http'
@@ -65,6 +66,7 @@ async function route(request: Request, env: Env) {
     const member = action?.match(/^recipes\/([a-f0-9-]{36})$/)
     if (member && (method === 'PUT' || method === 'DELETE')) return collectionMembership(request, db, id, member[1])
   }
+  if (pathname === '/api/week' && ['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) return weekApi(request, db)
   if (pathname === '/api/groceries' && ['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) return groceryApi(request, db)
   if (pathname === '/api/meal-queue' && method === 'GET') return mealQueue(db)
   if (pathname === '/api/cooking-log' && method === 'GET') return cookingLog(db)

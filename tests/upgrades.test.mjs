@@ -93,6 +93,19 @@ test('owner upgrades, pinned collections, source-card access, and idempotent bac
   assert.equal((await good(await call('/groceries', 'PATCH', { ids: [first[0].id], checked: true })))[0].checked, true)
   await good(await call(path + '/meal', 'PUT', { list: 'week', plannedFor: '2026-12-24' }))
   assert.equal((await good(await call('/meal-queue')))[0].plannedFor, '2026-12-24')
+  const week = '/week?start=2026-12-21'
+  const meal = { id: crypto.randomUUID(), recipeId:id, day:'2026-12-21', scale:'1.5' }
+  assert.equal((await call(week,'GET',undefined,{signedIn:false})).status,401)
+  assert.equal((await call(week,'POST',{...meal,scale:'0'})).status,400)
+  const [slot] = await good(await call(week,'POST',meal))
+  assert.equal(slot.scale,'3/2')
+  const [moved] = await good(await call(week,'PATCH',{...slot,day:'2026-12-23'}))
+  assert.equal(moved.day,'2026-12-23')
+  assert.equal((await call(week,'DELETE',slot)).status,409)
+  const shop = {shop:[{...moved,revision:(await good(await call(path))).revision,indices:[0]}]}
+  assert.equal((await good(await call(week,'POST',shop)))[0].shopped,1)
+  assert.equal((await call(week,'POST',shop)).status,409)
+  assert.equal((await good(await call('/groceries'))).length,3)
   const cookedId = crypto.randomUUID()
   const log = await good(await call(path + '/cooked', 'POST', {
     id: cookedId, revision: 2, cookedOn: '2026-12-13', scale: '3/2', note: 'Browned well', photo,

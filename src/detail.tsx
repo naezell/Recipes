@@ -3,7 +3,7 @@ import { api, message } from './api'
 import { CookMode, ScaleControl, scaledRecipe } from './cook-mode'
 import type { CookingEntry } from './household'
 import { GroceryPicker, LogEntries, MadeIt, QueueControls } from './plan'
-import { normalScale, scaleText } from './quantities'
+import { normalScale, parseScale, scaleText } from './quantities'
 import { Favorite } from './cookbook'
 import type { RecipeDetail } from './recipe'
 import { FlagButton } from './reports'
@@ -16,7 +16,7 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sharing, setSharing] = useState(false)
-  const [scale, setScale] = useState(normalScale)
+  const [scale, setScale] = useState(() => parseScale(new URLSearchParams(location.search).get('scale') ?? '') ?? normalScale)
   const [cooking, setCooking] = useState(false)
   const [groceries, setGroceries] = useState(false)
   const [made, setMade] = useState(false)

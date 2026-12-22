@@ -257,3 +257,12 @@ dialog::backdrop { background: #140b22bd; }
   border-radius: .35rem;
   object-fit: cover;
 }
+
+.week-days { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.8rem; margin:1rem 0; }
+.week-days h3, .aisle { color:var(--primary); margin:0 0 .6rem; flex-basis:100%; }
+.meal-slot { background:var(--paper-warm); padding:.8rem; border-radius:.7rem; margin-bottom:.75rem; overflow-wrap:anywhere; }
+.meal-slot small { display:block; margin:.45rem 0; color:var(--muted); }
+.meal-slot summary { padding:.6rem 0; cursor:pointer; }
+.week-choice { display:block; width:100%; margin:.5rem 0; text-align:left; }
+.week-fields { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+.week-fields label, .week-days article { min-width:0; }
