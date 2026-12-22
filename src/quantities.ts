@@ -45,7 +45,7 @@ export function parseScale(value: string) {
 
 export const sameAmount = (a: Amount, b: Amount) => a.n === b.n && a.d === b.d
 function fromBigInts(n: bigint, d: bigint) {
-  let a = n
+  let a = n < 0n ? -n : n
   let b = d
   while (b) [a, b] = [b, a % b]
   const numerator = Number(n / a)

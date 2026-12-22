@@ -1,3 +1,4 @@
+import {Pantry} from './pantry'
 import { Calendar } from './calendar'
 import { aisle } from './week'
 import { useState, type FormEvent } from 'react'
@@ -239,16 +240,19 @@ function CookingHistory() {
 }
 
 export function PlanPage() {
+  const [buy,setBuy]=useState<string[]>()
   const tab = new URLSearchParams(location.search).get('tab')
   return <>
     <h1>Plan &amp; shop</h1>
     <nav className="actions detail-actions" aria-label="Plan and shop">
-      <a className="button secondary" href="/plan?tab=week" aria-current={tab === 'week' ? 'page' : undefined}>Weekly planner</a>
+      <a className="button secondary" href="/plan?tab=pantry" aria-current={tab==='pantry'?'page':undefined}>Pantry &amp; dinner</a>
+      <a className="button secondary" href="/plan?tab=week"  aria-current={tab === 'week' ? 'page' : undefined}>Weekly planner</a>
       <a className="button secondary" href="/plan" aria-current={!tab ? 'page' : undefined}>Meal queue</a>
       <a className="button secondary" href="/plan?tab=groceries" aria-current={tab === 'groceries' ? 'page' : undefined}>Groceries</a>
       <a className="button secondary" href="/plan?tab=history" aria-current={tab === 'history' ? 'page' : undefined}>Cooking history</a>
     </nav>
-    {tab === 'week' ? <Calendar /> : tab === 'groceries' ? <Groceries /> : tab === 'history' ? <CookingHistory /> : <MealQueue />}
+    {buy && <GroceryPicker lines={buy} close={()=>setBuy(undefined)}/>}
+    {tab === 'pantry'? <Pantry shop={setBuy}/> : tab === 'week' ? <Calendar /> : tab === 'groceries' ? <Groceries /> : tab === 'history' ? <CookingHistory /> : <MealQueue />}
     <FlagButton context={{ screen: 'Plan & shop' }} />
   </>
 }
