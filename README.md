@@ -71,3 +71,8 @@ npx cf deploy --no-provision --secrets-file "$RECIPE_BOX_SECRETS_FILE"
 The local migration command always targets the checked-in development UUID. The deployment configuration reads the production UUID from the exported `RECIPE_BOX_D1_ID` environment variable. Rotate `COOKBOOK_KEY` by deploying a newly generated value. Sessions tied to the previous key become invalid immediately and each device signs in again. Use a newly generated key for each rotation. Production should use HTTPS for the secure cookie, share sheet, and clipboard access.
 
 The browser acceptance suite covers Chromium. Check physical iPhone Safari camera capture, HEIC and rotated photos, a full four-page OCR import, Live Text paste, Messages delivery and opening as a guest, the keyboard and dialog focus, and guest printing.
+
+### Weekly planner
+Apply migration 0006_week.sql before release. In Plan & shop choose Weekly planner. Pick a day and search by ingredient or recipe. Queued meals and favorites get priority. Enter the usual and planned serving counts or choose a multiplier. Open a scheduled meal to cook at the saved scale. Drag a meal to another day or use Move or remove on a phone.
+
+Build grocery list previews unsent meals. Uncheck ingredients you have. Sending marks each included meal as shopped. Removing or rescheduling a meal leaves existing groceries alone. Grocery categories are estimates. Weekly slots are private household records and are separate from the older queue and ZIP backup.

@@ -1,3 +1,6 @@
+import {Pantry} from './pantry'
+import { Calendar } from './calendar'
+import { aisle } from './week'
 import { useState, type FormEvent } from 'react'
 import { api, message } from './api'
 import { localDate, type CookingEntry, type GroceryLine, type MealEntry } from './household'
@@ -76,7 +79,7 @@ function Groceries() {
   const [busy, setBusy] = useState(false)
   const [id, setId] = useState(() => crypto.randomUUID())
   const [showCopy, setShowCopy] = useState(false)
-  const groups = grouped(data ?? [])
+  const groups = grouped(data ?? []).sort((a,b)=>Number(a.checked)-Number(b.checked)||aisle(a.label).localeCompare(aisle(b.label)))
   const pending = groups.filter(group => !group.checked)
   const copyText = pending.map(groceryLabel).join('\n')
   async function change(method: string, body: unknown, next?: GroceryLine[]) {
@@ -108,7 +111,9 @@ function Groceries() {
     <ErrorText>{error || errorText}</ErrorText>
     {data?.length === 0 && <p>Your list is empty. Add an item or choose ingredients from a recipe.</p>}
     {!data && !error && <p role="status">Opening grocery list…</p>}
-    <ul className="simple-list">{groups.map(group => <li className="actions grocery-row" key={group.key}>
+    <ul className="simple-list">{groups.map((group,i) => <li className="actions grocery-row" key={group.key}>
+      {(!i||group.checked!==groups[i-1].checked||(!group.checked&&aisle(group.label)!==aisle(groups[i-1].label))) &&
+        <strong className="aisle">{group.checked?'In the cart':aisle(group.label)}</strong>}
       <label className="check"><input type="checkbox" checked={group.checked} disabled={busy}
         onChange={event => {
           const checked = event.target.checked
@@ -235,15 +240,19 @@ function CookingHistory() {
 }
 
 export function PlanPage() {
+  const [buy,setBuy]=useState<string[]>()
   const tab = new URLSearchParams(location.search).get('tab')
   return <>
     <h1>Plan &amp; shop</h1>
     <nav className="actions detail-actions" aria-label="Plan and shop">
+      <a className="button secondary" href="/plan?tab=pantry" aria-current={tab==='pantry'?'page':undefined}>Pantry &amp; dinner</a>
+      <a className="button secondary" href="/plan?tab=week"  aria-current={tab === 'week' ? 'page' : undefined}>Weekly planner</a>
       <a className="button secondary" href="/plan" aria-current={!tab ? 'page' : undefined}>Meal queue</a>
       <a className="button secondary" href="/plan?tab=groceries" aria-current={tab === 'groceries' ? 'page' : undefined}>Groceries</a>
       <a className="button secondary" href="/plan?tab=history" aria-current={tab === 'history' ? 'page' : undefined}>Cooking history</a>
     </nav>
-    {tab === 'groceries' ? <Groceries /> : tab === 'history' ? <CookingHistory /> : <MealQueue />}
+    {buy && <GroceryPicker lines={buy} close={()=>setBuy(undefined)}/>}
+    {tab === 'pantry'? <Pantry shop={setBuy}/> : tab === 'week' ? <Calendar /> : tab === 'groceries' ? <Groceries /> : tab === 'history' ? <CookingHistory /> : <MealQueue />}
     <FlagButton context={{ screen: 'Plan & shop' }} />
   </>
 }
