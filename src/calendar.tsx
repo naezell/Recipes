@@ -1,3 +1,6 @@
+import { shoppingPreview,suggestWeek } from './smart-week'
+import { scaleText } from './quantities'
+import { type Stock } from './dinner'
 import { useState } from 'react'
 import { api, message } from './api'
 import { localDate, type MealEntry } from './household'
@@ -26,6 +29,11 @@ export function Calendar() {
 function Week({start,cards,queue}: {start:string; cards:RecipeCard[]; queue:MealEntry[]}) {
   const path = '/week?start=' + start
   const {data, setData, error} = useData<Meal[]>(path)
+  const stock=useData<Stock[]>('/pantry')
+  const [useStock,setUseStock]=useState(false)
+  const [serves,setServes]=useState('')
+  const [limit,setLimit]=useState('')
+  const [suggest,setSuggest]=useState(false)
   const [day, setDay] = useState('')
   const [shopping, setShopping] = useState(false)
   const [skip, setSkip] = useState<string[]>([])
@@ -48,6 +56,11 @@ function Week({start,cards,queue}: {start:string; cards:RecipeCard[]; queue:Meal
     id:meal.id, version:meal.version, revision:card.revision,
     indices:card.ingredients.flatMap((_,i)=>skip.includes(meal.id+i)?[]:[i])
   })).filter(x=>x.indices.length)
+  const valid=(!serves||/^[1-9]\d?$/.test(serves))&&(!limit||/^[1-9]\d{0,3}$/.test(limit))
+  const ideas=suggest&&valid?suggestWeek(start,localDate(),data??[],cards,stock.data??[],Number(serves),Number(limit)):[]
+  const pantry=(stock.data??[]).map(x=>x.item).sort()
+  const lines=shopping?pending.flatMap(({meal,card})=>card.ingredients.flatMap((line,i)=>skip.includes(meal.id+i)?[]:[scaleLine(line,parseScale(meal.scale)!)])):[]
+  const buys=shoppingPreview(lines,useStock?pantry:[])
   async function save(method:string, body:unknown, success:string) {
     setBusy(true); setProblem(''); setNotice('')
     try {
@@ -65,8 +78,23 @@ function Week({start,cards,queue}: {start:string; cards:RecipeCard[]; queue:Meal
   if (!data) return error?<ErrorText>{error}</ErrorText>:<p>Opening this week…</p>
   return <section className="week-plan">
     <h2>{label(start)} – {label(shift(start,6))}</h2>
-    <div className="actions"><button disabled={busy||!pending.length} onClick={()=>{setShopping(true);setProblem('');setSkip([])}}>Build grocery list ({pending.length})</button>
+    <div className="actions"><button disabled={busy||!pending.length} onClick={()=>{setUseStock(false);setShopping(true);setProblem('');setSkip([])}}>Build grocery list ({pending.length})</button>
       <a href="/plan?tab=groceries">Open groceries</a></div>
+    <details onToggle={e=>setSuggest(e.currentTarget.open)} className="panel">
+      <summary>Suggest dinners for open nights</summary>
+      <p>Start with use-first ingredients, then favor recipes that share a shopping list. Existing plans and past dates stay untouched.</p>
+      <div className="week-fields">
+       <label>People per dinner<input type="number" min="1" max="99" value={serves} placeholder="As written" onChange={e=>setServes(e.target.value)}/></label>
+       <label>Maximum minutes<input type="number" min="1" value={limit} placeholder="Any" onChange={e=>setLimit(e.target.value)}/></label>
+      </div>
+      {stock.error?<ErrorText>{stock.error}</ErrorText>:!stock.data?<p>Loading pantry…</p>:!valid?<p>Enter whole numbers for servings and time.</p>:!ideas.length?<p>No more matching dinners for open dates. Try another week or time limit.</p>:ideas.map(x=>
+       <article className="meal-slot" key={x.day}>
+        <strong>{label(x.day)} · {x.card.title}</strong>
+        <small>{x.factor?displayAmount(x.factor)+'×':serves?'Check yield · original batch':'Original batch'} · {x.added} new shopping items in this menu</small>
+        {!!x.first.length&&<p>Use first · {x.first.join(', ')}</p>}
+        <button disabled={busy} onClick={()=>save('POST',{id:crypto.randomUUID(),day:x.day,recipeId:x.card.id,scale:x.factor?scaleText(x.factor):'1',openOnly:true},'Dinner added to '+label(x.day))}>Add {x.card.title}</button>
+       </article>)}
+    </details>
     {notice && <p role="status">{notice}</p>}
     {!day&&!shopping&&<ErrorText>{problem}</ErrorText>}
     <div className="week-days">{Array.from({length:7},(_,i)=>shift(start,i)).map(date=>
@@ -111,13 +139,18 @@ function Week({start,cards,queue}: {start:string; cards:RecipeCard[]; queue:Meal
     </Modal>}
     {shopping && <Modal title="Shop this week" close={()=>setShopping(false)}>
       <p>Uncheck pantry items you already have. Compatible quantities combine in Groceries. Meals sent once are excluded next time.</p>
+      {!!pantry.length&&<div className="panel">
+       <label className="check"><input type="checkbox" checked={useStock} disabled={busy} onChange={e=>setUseStock(e.target.checked)}/>Subtract measured pantry amounts</label>
+       <p>Use matching units once across selected lines. Keep those lines checked. Pantry records stay unchanged, so update them after cooking.</p>
+       {useStock&&<><h3>Review before sending</h3>{lines.map((line,i)=><p key={i}>{line} → {buys[i]?'Buy '+buys[i]:'Covered by pantry'}</p>)}</>}
+      </div>}
       {pending.map(({meal,card})=><section key={meal.id}>
         <h3>{label(meal.day)} · {card.title}</h3>
         {card.ingredients.map((line,i)=><label className="check" key={i}><input type="checkbox" disabled={busy} checked={!skip.includes(meal.id+i)}
           onChange={e=>setSkip(e.target.checked?skip.filter(k=>k!==meal.id+i):[...skip,meal.id+i])}/>{scaleLine(line,parseScale(meal.scale)!)}</label>)}
       </section>)}
       <ErrorText>{problem}</ErrorText>
-      <button disabled={busy||!selection.length} onClick={()=>save('POST',{shop:selection},'Added to your shared grocery list.')}>Send to groceries</button>
+      <button disabled={busy||!selection.length} onClick={()=>save('POST',{shop:selection,...(useStock?{pantry}: {})},buys.some(Boolean)?'Added to your shared grocery list.':'Pantry covers these meals.')}>{useStock&&!buys.some(Boolean)?'Mark covered meals shopped':'Send to groceries'}</button>
     </Modal>}
   </section>
 }

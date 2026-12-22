@@ -31,7 +31,7 @@ export function Pantry({shop}:{shop:(lines:string[])=>void}){
   <section className="panel">
    <h2>What's for dinner?</h2>
    <form onSubmit={e=>{e.preventDefault();void change('POST',{items:list})}}>
-    <label>In the pantry<textarea rows={2} maxLength={2000} placeholder="milk, eggs, chicken, rice" value={list} onChange={e=>setList(e.target.value)}/></label>
+    <label>In the pantry<textarea rows={2} maxLength={2000} placeholder="2 cups milk, 6 eggs, chicken, rice" value={list} onChange={e=>setList(e.target.value)}/></label>
     <button disabled={busy||!stock.data||!list.trim()}>Add ingredients</button>
    </form>
    <details><summary>Shared pantry ({stock.data?.length??0}) · mark what to use first</summary>
@@ -44,7 +44,7 @@ export function Pantry({shop}:{shop:(lines:string[])=>void}){
     <label>People<input type="number" min="1" max="99" placeholder="As written" value={people} onChange={e=>setPeople(e.target.value)}/></label>
     <label>Max minutes<input type="number" min="1" placeholder="Any" value={time} onChange={e=>setTime(e.target.value)}/></label>
    </div>
-   <p>Matches use ingredient names. Check quantities before cooking. A time limit hides recipes without a recognized duration.</p>
+   <p>Add quantities such as 2 cups milk for weekly shopping deductions. Dinner matches use ingredient names. Check quantities before cooking. A time limit hides recipes without a recognized duration.</p>
    <ErrorText>{error||recipes.error||stock.error}</ErrorText><p role="status">{notice}</p>
   </section>
   {!valid?<p>Enter whole numbers for people and minutes.</p>:!stock.data||!recipes.data?<p>Loading…</p>:!ideas.length?<p>No matches. Try removing a filter.</p>:
