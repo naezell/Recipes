@@ -1,3 +1,4 @@
+import { recipeText } from './recipe-text'
 import { useEffect, useState } from 'react'
 import { GuestBook } from './collections'
 import { CookMode, ScaleControl, scaledRecipe } from './cook-mode'
@@ -8,8 +9,49 @@ import { LinkControls } from './share-controls'
 import { FlagButton } from './reports'
 import { ErrorText, Modal, RecipeContent, useData } from './ui'
 
+function RecipeCopy({ text }: { text: string }) {
+  const [status, setStatus] = useState('')
+  async function send() {
+    setStatus('')
+    try {
+      await navigator.share({ text })
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) {
+        setStatus('Couldn’t open the share menu. Copy or download the recipe instead.')
+      }
+    }
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setStatus('Recipe copied.')
+    } catch {
+      setStatus('Select the recipe text below and copy it manually.')
+    }
+  }
+  function download() {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'recipe.txt'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+  }
+  return <>
+    <p>Send a copy without a cookbook link. Once sent, a copy can’t be revoked.</p>
+    <div className="actions">
+      {typeof navigator.share === 'function' && <button type="button" onClick={send}>Share a copy</button>}
+      <button type="button" onClick={copy}>Copy text</button>
+      <button type="button" className="secondary" onClick={download}>Download .txt</button>
+    </div>
+    {status && <p role="status">{status}</p>}
+    <label>Recipient preview<textarea readOnly rows={10} value={text} onFocus={event => event.currentTarget.select()} /></label>
+  </>
+}
+
 export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: () => void }) {
   const base = `/recipes/${recipe.id}`
+  const [linkMode, setLinkMode] = useState(false)
   const [original, setOriginal] = useState(false)
   const [notes, setNotes] = useState(false)
   const [created, setCreated] = useState<ShareLink>()
@@ -43,6 +85,11 @@ export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: ()
   }
   return <Modal title="Share recipe" close={close}>
     <div className="editor">
+      <label>Share as<select disabled={busy} value={linkMode ? 'link' : 'copy'}
+        onChange={event => { setLinkMode(event.target.value === 'link'); setCreated(undefined); setError('') }}>
+        <option value="copy">Recipe copy (no link)</option>
+        <option value="link">Guest link</option>
+      </select></label>
       <label>Version to share<select disabled={busy} value={original ? 'original' : 'current'}
         onChange={event => { setOriginal(event.target.value === 'original'); setCreated(undefined) }}>
         <option value="current">My version</option><option value="original">Original</option>
@@ -50,18 +97,22 @@ export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: ()
       <label className="check"><input type="checkbox" disabled={busy} checked={notes} onChange={event => { setNotes(event.target.checked); setCreated(undefined) }} />
         Include my notes
       </label>
-      <p>Anyone who receives the link can read the recipe and any notes shown in this preview.</p>
-      <ErrorText>{error || (original ? originalError : latestError) || linksError}</ErrorText>
-      {created ? <section className="panel">
-        <p role="status">Link created for version {created.revision}.</p>
-        <LinkControls key={created.id} link={created} title={selected?.title ?? 'Recipe Box'} primary />
-      </section> : <div className="actions">
-        <button type="button" disabled={!selected || !links || busy} onClick={create}>{busy ? 'Working…' : 'Create link'}</button>
-      </div>}
-      {selected && <section className="panel">
-        <h3>Recipient preview · Version {selected.revision}</h3>
-        <RecipeContent recipe={sharedRecipe(selected, notes)} heading="h3" />
-      </section>}
+      <ErrorText>{error || (original ? originalError : latestError)}</ErrorText>
+      {!linkMode && selected && <RecipeCopy key={selected.revision + '-' + notes} text={recipeText(selected, notes)} />}
+      {linkMode && <>
+        <p>Anyone who receives the link can read the recipe and any notes shown in this preview.</p>
+        <ErrorText>{linksError}</ErrorText>
+        {created ? <section className="panel">
+          <p role="status">Link created for version {created.revision}.</p>
+          <LinkControls key={created.id} link={created} title={selected?.title ?? 'Recipe Box'} primary />
+        </section> : <div className="actions">
+          <button type="button" disabled={!selected || !links || busy} onClick={create}>{busy ? 'Working…' : 'Create link'}</button>
+        </div>}
+        {selected && <section className="panel">
+          <h3>Recipient preview · Version {selected.revision}</h3>
+          <RecipeContent recipe={sharedRecipe(selected, notes)} heading="h3" />
+        </section>}
+      </>}
       <details className="panel">
         <summary>Active links {links ? `(${links.length})` : ''}</summary>
         {links?.length === 0 && <p>No active links.</p>}
