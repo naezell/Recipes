@@ -18,10 +18,34 @@ async function newRecipe(page: Page, title: string) {
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 }
 
+test('sharing defaults to a standalone recipe without a guest link', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      value: async (data: ShareData) => { Reflect.set(window, 'sentCopy', data) },
+    })
+  })
+  await signIn(page)
+  await newRecipe(page, 'Family Pie')
+  const posts: string[] = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/shares')) posts.push(request.url())
+  })
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share recipe' })
+  await expect(dialog.getByLabel('Share as')).toHaveValue('copy')
+  await expect(dialog.getByLabel('Include my notes')).not.toBeChecked()
+  const text = 'Family Pie\n\nIngredients\n• 1 cup flour\n\nDirections\n1. Bake until golden.'
+  await expect(dialog.getByLabel('Recipient preview')).toHaveValue(text)
+  await dialog.getByRole('button', { name: 'Share a copy' }).click()
+  expect(await page.evaluate(() => Reflect.get(window, 'sentCopy'))).toEqual({ text })
+  expect(posts).toEqual([])
+})
+
 async function linkFromDialog(page: Page, notes: boolean) {
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share recipe' })
   await expect(dialog.getByLabel('Include my notes')).not.toBeChecked()
+  await dialog.getByLabel('Share as').selectOption('link')
   if (notes) await dialog.getByLabel('Include my notes').check()
   await expect(dialog.getByRole('heading', { name: 'Recipient preview · Version 2' })).toBeVisible()
   await expect(dialog.getByText('Second revision note.')).toHaveCount(notes ? 1 : 0)
@@ -58,6 +82,7 @@ test('the share menu opens from a tap on the ready guest link and offers a copy 
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share recipe' })
   const response = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/shares'))
+  await dialog.getByLabel('Share as').selectOption('link')
   await dialog.getByRole('button', { name: 'Create link' }).click()
   const link = await (await response).json() as { token: string }
   const share = dialog.getByRole('button', { name: 'Open share menu' })
