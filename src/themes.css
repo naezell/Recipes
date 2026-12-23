@@ -1,5 +1,6 @@
+.season-art { display: none; }
 @media screen {
-  :root[data-theme]:not([data-theme="radio"]) {
+  :root[data-theme]:where(:not([data-theme="radio"])) {
     --masthead: var(--paper);
     --paper-warm: var(--selected-surface);
     --control-border: var(--muted);
@@ -137,3 +138,90 @@
   .theme-picker { padding-inline: .2rem; gap: .25rem; }
   .masthead .brand { font-size: 1.35rem; }
 }
+
+
+@media screen {
+  :root[data-theme="christmas"] {
+    --holiday-header: #113c26; --primary: #991529; --selected-surface: #f4e5ca; --paper: #fff9ed;
+    --scene: url("/season/Christmas-and-Easter.webp");
+    --scene-ratio: 557 / 504; --scene-size: 225.1346%;
+    --scene-position: 6.3128% 19.8667%;
+  }
+  :root[data-theme="easter"] {
+    --holiday-header: #754790; --primary: #693578; --selected-surface: #e7dcf5; --paper: #fffaf2;
+    --scene: url("/season/Christmas-and-Easter.webp");
+    --scene-ratio: 557 / 505; --scene-size: 225.1346%;
+    --scene-position: 93.1133% 20.1602%;
+  }
+  :root[data-theme="valentines"] {
+    --holiday-header: #940820; --primary: #b11238; --selected-surface: #ffdcdc; --paper: #fff5ed;
+    --scene: url("/season/Valentines-and-Mothers-Day.webp");
+    --scene-ratio: 575 / 531; --scene-size: 218.0870%;
+    --scene-position: 4.4183% 20.3320%;
+  }
+  :root[data-theme="mothers"] {
+    --holiday-header: #a23343; --primary: #a93043; --selected-surface: #f6dfcf; --paper: #fff9eb;
+    --scene: url("/season/Valentines-and-Mothers-Day.webp");
+    --scene-ratio: 569 / 532; --scene-size: 220.3866%;
+    --scene-position: 95.3285% 20.2216%;
+  }
+  :root[data-theme="fourth"] {
+    --holiday-header: #102751; --primary: #af1e20; --selected-surface: #dce8f5; --paper: #fff9ee;
+    --scene: url("/season/July-4th-and-Thanksgiving.webp");
+    --scene-ratio: 573 / 517; --scene-size: 218.8482%;
+    --scene-position: 4.1116% 17.7748%;
+  }
+  :root[data-theme="thanksgiving"] {
+    --holiday-header: #54200f; --primary: #90290c; --selected-surface: #f4d4a8; --paper: #fff7e6;
+    --scene: url("/season/July-4th-and-Thanksgiving.webp");
+    --scene-ratio: 569 / 517; --scene-size: 220.3866%;
+    --scene-position: 95.1825% 17.7748%;
+  }
+  :root[data-theme="lavender"] {
+    --canvas: #f0eafa; --paper: #fffdf7; --ink: #342444; --primary: #583586;
+    --on-primary: #fffdf7; --selected-surface: #e3d6f6; --muted: #624b70;
+    --accent: #754381; --border: #cdbce0;
+  }
+  :root[data-holiday], :root[data-theme="lavender"] {
+    --masthead: var(--holiday-header, #47285e);
+  }
+  :root[data-holiday] {
+    --canvas: color-mix(in srgb, var(--selected-surface) 50%, var(--paper));
+    --ink: #342320; --muted: #644942; --on-primary: white;
+    --accent: var(--primary);
+    --border: color-mix(in srgb, var(--primary) 40%, var(--paper));
+    --paper-grain: repeating-linear-gradient(90deg, transparent 0 16px, #ffffff40 16px 32px),
+      repeating-linear-gradient(transparent 0 16px, #ffffff40 16px 32px);
+  }
+  :is([data-holiday],[data-theme="lavender"]) .masthead :is(a,button,.theme-picker,.brand-icon) {
+    color: white; outline-color: white;
+  }
+  [data-holiday] .cookbook-cover {
+    grid-template-columns: 1fr 1fr;
+    background: var(--paper);
+    border: 0;
+  }
+  [data-holiday] .cover-photo { display: none; }
+  /* Only the illustrated portions of the paired artwork are visible. */
+  [data-holiday] .season-art {
+    display: block;
+    aspect-ratio: var(--scene-ratio);
+    background: var(--scene) var(--scene-position) / var(--scene-size) auto no-repeat;
+  }
+  [data-holiday] .cover-copy { text-align: center; }
+  [data-holiday] .cover-copy .actions { justify-content: center; }
+  [data-holiday] .cover-copy .quiet { background: var(--paper); border-color: var(--primary); }
+  [data-holiday] .card { border: 3px double var(--border); }
+  [data-holiday] .favorite { color: var(--primary); }
+  @media (max-width: 44rem) {
+    [data-holiday] .cookbook-cover { grid-template-columns: 1fr; }
+    [data-holiday] .season-art { order: -1; }
+    [data-holiday] .cover-copy { padding: .25rem .35rem 1rem; }
+    [data-holiday] .cover-copy h1 { color: var(--holiday-header); margin-bottom: .45em; }
+    [data-holiday] .cover-copy .actions > * { font-size: clamp(.82rem, 3.9vw, 1rem); padding-inline: .52em; }
+    [data-holiday] main.wrap:has(.cookbook-cover) { padding-top: 0; }
+    [data-holiday] .cookbook-cover { margin-inline: calc(-1 * clamp(1rem, 4vw, 2.25rem)); border-radius: 0 0 1rem 1rem; }
+  }
+}
+
+.theme-picker select { color: var(--ink); }

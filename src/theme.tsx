@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from "react"
+import { holidays, seasonalTheme } from "./holidays"
 import './themes.css'
 
 const themes = {
@@ -12,25 +13,33 @@ const themes = {
   passport: 'Kitchen Passport · Teal & parchment',
   sticker: 'Sticker Kitchen · Pink & butter yellow',
   pixel: 'Pixel Pantry · Mint & navy',
+  lavender: 'Lavender Fields · Lavender & ivory',
 }
 const key = 'cookbook-theme'
 
-function applyTheme(id: string) {
+const modeKey = 'cookbook-theme-mode'
+
+function preferences() {
+  let everyday = 'radio'
+  try {
+    const saved = localStorage.getItem(key)
+    if (saved && Object.hasOwn(themes, saved)) everyday = saved
+    const mode = localStorage.getItem(modeKey)
+    if (mode && (Object.hasOwn(holidays, mode) || Object.hasOwn(themes, mode))) return { mode, everyday }
+  } catch { /* Storage may be blocked in private browsing. */ }
+  return { mode: 'auto', everyday }
+}
+
+function applyTheme({ mode, everyday }: ReturnType<typeof preferences>) {
+  const id = mode === 'auto' ? seasonalTheme(new Date()) ?? everyday : mode
   const root = document.documentElement
   root.dataset.theme = id
+  root.toggleAttribute('data-holiday', Object.hasOwn(holidays, id))
   const color = getComputedStyle(root).getPropertyValue('--masthead').trim()
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
 }
 
-function initialTheme() {
-  try {
-    const saved = localStorage.getItem(key)
-    if (saved && Object.hasOwn(themes, saved)) return saved
-  } catch { /* Storage may be blocked in private browsing. */ }
-  return 'radio'
-}
-
-const selected = initialTheme()
+const selected = preferences()
 if (location.pathname !== '/share') {
   document.title = 'Abby’s Recipes'
   const homeTitle = document.createElement('meta')
@@ -41,15 +50,45 @@ if (location.pathname !== '/share') {
 }
 
 export function ThemePicker() {
-  const [theme, setTheme] = useState(selected)
-  function choose(id: string) {
-    applyTheme(id)
-    setTheme(id)
-    try { localStorage.setItem(key, id) } catch { /* Keep the current page themed. */ }
+  const [choice, setChoice] = useState(selected)
+  useEffect(() => {
+    let timer: number
+    function refresh() {
+      clearTimeout(timer)
+      applyTheme(choice)
+      const now = new Date()
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      timer = window.setTimeout(refresh, tomorrow.getTime() - now.getTime() + 50)
+    }
+    function sync() { setChoice(preferences()) }
+    refresh()
+    window.addEventListener('storage', sync)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('storage', sync)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [choice])
+
+  function choose(mode: string) {
+    const everyday = Object.hasOwn(themes, mode) ? mode : choice.everyday
+    setChoice({ mode, everyday })
+    try {
+      localStorage.setItem(key, everyday)
+      localStorage.setItem(modeKey, mode)
+    } catch { /* Keep the current page themed. */ }
   }
+  const fallback = themes[choice.everyday as keyof typeof themes].split(' · ')[0]
   return <label className="theme-picker">Theme <span aria-hidden="true">▾</span>
-    <select aria-label="Theme" value={theme} onChange={event => choose(event.target.value)}>
-      {Object.entries(themes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+    <select aria-label="Theme" value={choice.mode} onChange={event => choose(event.target.value)}>
+      <option value="auto">Automatic holidays · {fallback} between holidays</option>
+      <optgroup label="Holiday themes">
+        {Object.entries(holidays).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </optgroup>
+      <optgroup label="Everyday themes">
+        {Object.entries(themes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </optgroup>
     </select>
   </label>
 }
