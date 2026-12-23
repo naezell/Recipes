@@ -3,7 +3,7 @@ import { weekApi } from './week'
 import type { D1Database } from '@cloudflare/workers-types'
 import { isOwner, signIn, signOut } from './auth'
 import { HttpError, json, positiveInteger } from './http'
-import { bulkTag, cookbook, favoriteRecipe, recipeDetail, saveVersion, sourcePhoto } from './recipes'
+import { bulkTag, cookbook, deleteRecipe, favoriteRecipe, recipeDetail, saveVersion, sourcePhoto } from './recipes'
 
 import { importWebsite } from './web-import'
 import { backupIndex, backupRecipe, restoreCookingPhoto, restoreExtras, restoreRecipe } from './backup'
@@ -80,6 +80,7 @@ async function route(request: Request, env: Env) {
   const recipe = pathname.match(/^\/api\/recipes\/([a-f0-9-]{36})(?:\/(.*))?$/)
   if (recipe) {
     const [, id, action] = recipe
+    if (action === undefined && method === 'DELETE') return deleteRecipe(request, db, id)
     if (!action && method === 'GET') {
       const revision = url.searchParams.get('revision')
       return recipeDetail(db, id, revision === null ? undefined : positiveInteger(Number(revision)))

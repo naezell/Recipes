@@ -8,13 +8,15 @@ import { Favorite } from './cookbook'
 import type { RecipeDetail } from './recipe'
 import { FlagButton } from './reports'
 import { ShareDialog } from './sharing'
-import { ErrorText, RecipeContent, useData } from './ui'
+import { ErrorText, Modal, RecipeContent, useData } from './ui'
 
 export function Detail({ id, revision }: { id: string; revision: string | null }) {
   const path = `/recipes/${id}`
   const { data, error, setData } = useData<RecipeDetail>(revision ? `${path}?revision=${encodeURIComponent(revision)}` : path)
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [sharing, setSharing] = useState(false)
   const [scale, setScale] = useState(() => parseScale(new URLSearchParams(location.search).get('scale') ?? '') ?? normalScale)
   const [cooking, setCooking] = useState(false)
@@ -27,6 +29,18 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
   if (!data) return <p role="status">Opening recipe…</p>
   const current = data
   const dish = log.data?.find(entry => entry.hasPhoto)
+  async function removeRecipe() {
+    if (busy) return
+    setBusy(true)
+    setDeleteError('')
+    try {
+      await api(path, 'DELETE', { baseRevision: current.revision })
+      location.replace('/')
+    } catch (error) {
+      setDeleteError(message(error))
+      setBusy(false)
+    }
+  }
   async function restore() {
     setBusy(true)
     setActionError('')
@@ -66,7 +80,19 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
       {data.ingredients.length > 0 && <button type="button" className="secondary" onClick={event => { event.currentTarget.focus(); setGroceries(true) }}>Add to groceries</button>}
       <button type="button" className="secondary" onClick={event => { event.currentTarget.focus(); setMade(true) }}>Made it</button>
       <Favorite recipe={data} onChange={favorite => setData({ ...data, favorite })} />
+      {data.revision === data.latestRevision && <button type="button" className="delete-recipe" disabled={busy}
+        onClick={event => { event.currentTarget.focus(); setDeleteError(''); setDeleting(true) }}>Delete recipe</button>}
     </div>
+    {deleting && <Modal title="Delete recipe?" close={() => setDeleting(false)}>
+      <p>This permanently deletes <strong>{data.title}</strong> from the family cookbook, including the original, all versions, photos, notes and cooking history.</p>
+      <p>It also removes the recipe from meal plans and collections. Guest links to this recipe will stop working. Copies already sent will stay with recipients.</p>
+      <p><strong>This can’t be undone.</strong></p>
+      <ErrorText>{deleteError}</ErrorText>
+      <div className="actions">
+        <button type="button" disabled={busy} onClick={() => setDeleting(false)}>Cancel</button>
+        <button type="button" className="delete-recipe" disabled={busy} onClick={removeRecipe}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
+      </div>
+    </Modal>}
     {cooking && <CookMode recipe={data} scale={scale} storageKey={`cook:${id}:${data.revision}`} close={() => setCooking(false)} onMade={() => { setCooking(false); setMade(true) }} />}
     {groceries && <GroceryPicker lines={scaledRecipe(data, scale).ingredients} close={() => setGroceries(false)} />}
     {made && <MadeIt recipe={data} scale={scaleText(scale)} close={() => setMade(false)} onSaved={entries => { log.setData(entries); setLogged(true) }} />}

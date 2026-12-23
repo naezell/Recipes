@@ -169,3 +169,23 @@ export async function bulkTag(request: Request, db: D1Database) {
     .bind(tag, JSON.stringify(ids), LINE_LIMITS.tags, tag).run()
   return json({ updated: result.meta.changes })
 }
+
+export async function deleteRecipe(request: Request, db: D1Database, id: string) {
+  const revision = positiveInteger((await readJson(request, 1024)).baseRevision)
+  // D1 batches are transactional. Guard every dependent write until versions are deleted.
+  const guard = 'recipe_id = ?1 AND (SELECT MAX(revision) FROM recipe_versions WHERE recipe_id = ?1) = ?2'
+  const tables = [
+    'share_links', 'collection_link_recipes', 'collection_recipes', 'cooking_log',
+    'week_meals', 'meal_queue', 'source_photos', 'recipe_versions',
+  ]
+  const results = await db.batch([
+    db.prepare(`UPDATE problem_reports SET recipe_id = NULL, revision = NULL, recipe_title = NULL WHERE ${guard}`)
+      .bind(id, revision),
+    ...tables.map(table => db.prepare(`DELETE FROM ${table} WHERE ${guard}`).bind(id, revision)),
+    db.prepare('DELETE FROM recipes WHERE id = ? AND NOT EXISTS (SELECT 1 FROM recipe_versions WHERE recipe_id = recipes.id)').bind(id),
+  ])
+  if (!results.at(-1)!.meta.changes) {
+    throw new HttpError(409, 'This recipe changed or was already deleted. Reload your cookbook before trying again.')
+  }
+  return json({ deleted: true })
+}

@@ -266,3 +266,4 @@ dialog::backdrop { background: #140b22bd; }
 .week-choice { display:block; width:100%; margin:.5rem 0; text-align:left; }
 .week-fields { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
 .week-fields label, .week-days article { min-width:0; }
+.delete-recipe { color: var(--error-ink); background: var(--error-surface); border-color: currentColor; }
