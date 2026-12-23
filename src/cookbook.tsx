@@ -66,6 +66,7 @@ export function Cookbook() {
           <a className="button quiet" href="/new?batch=1">Scan a stack</a>
         </div>
       </div>
+      <div className="season-art" aria-hidden="true" />
       <img className="cover-photo" src="/cookbook-cover.webp" alt="" width={864} height={576} fetchPriority="high" />
     </header>
     <div className="filters">

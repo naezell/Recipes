@@ -289,15 +289,15 @@ test('pasting recipe text fills the editable draft', async ({ page }) => {
   await expect(page.getByText('See the reverse', { exact: true })).toBeVisible()
 })
 
-test('Abby can preview all ten themes and keep her choice across visits', async ({ page }) => {
+test('Abby can preview all themes and keep her choice across visits', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('Abby’s Recipes')
   const picker = page.getByRole('combobox', { name: 'Theme' })
-  await expect(picker).toHaveValue('radio')
-  await expect(picker.locator('option')).toHaveCount(10)
+  await expect(picker).toHaveValue('auto')
+  await expect(picker.locator('option')).toHaveCount(18)
   const colors = new Set<string>()
   for (let index = 0; index < 10; index++) {
-    await picker.selectOption({ index })
+    await picker.selectOption({ index: index + 7 })
     colors.add(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor))
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
@@ -306,6 +306,18 @@ test('Abby can preview all ten themes and keep her choice across visits', async 
   await expect(picker).toHaveValue('pixel')
   await page.reload()
   await expect(picker).toHaveValue('pixel')
+  for (const value of ['lavender', 'christmas', 'easter', 'valentines', 'mothers', 'fourth', 'thanksgiving']) {
+    await picker.selectOption(value)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', value)
+    const header = page.locator('.masthead')
+    expect(await header.evaluate(node => getComputedStyle(node).backgroundColor)).not.toMatch(/^rgb\(25[0-5],/)
+    if (value !== 'lavender') await expect(page.locator('.season-art')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await picker.selectOption('auto')
+  await page.reload()
+  await expect(picker).toHaveValue('auto')
+  await expect(picker.locator('option[value="auto"]')).toContainText('Lavender Fields')
   await page.goto('/share')
   await expect(page).toHaveTitle('Shared cookbook')
   await expect(picker).toHaveCount(0)
