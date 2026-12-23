@@ -135,6 +135,15 @@ test('private APIs, atomic revisions, share allowlist, revocation, and report co
   assert.equal(shell.headers.get('cache-control'), 'no-store')
   assert.match(shell.headers.get('x-robots-tag'), /noindex/)
 
+  const remove = (baseRevision, options = {}) => call(path, { method: 'DELETE', payload: { baseRevision }, ...options })
+  assert.equal((await remove(4, { auth: false })).status, 401)
+  assert.equal((await remove(4, { requestOrigin: 'https://other.example' })).status, 403)
+  assert.equal((await remove(3)).status, 409)
+  assert.deepEqual(await guest(withNotes), { ...publicFields, notes: 'The second version note.' })
+  assert.equal((await remove(4)).status, 200)
+  assert.equal((await call(path)).status, 404)
+  assert.equal((await call('/shared', { auth: false, token: withNotes.token })).status, 404)
+  assert.equal((await (await call('/reports')).json())[0].recipeId, null)
   assert.equal((await call('/session', { method: 'DELETE' })).status, 200)
   assert.equal((await call(path)).status, 401)
   for (let attempt = 0; attempt < 6; attempt++) {
