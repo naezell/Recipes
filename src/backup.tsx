@@ -72,7 +72,7 @@ export function BackupPanel() {
     setError('')
     setStatus('Checking the backup…')
     try {
-      if (file.size > MAX_ARCHIVE + 2_000_000) throw new Error('Choose a Recipe Box backup under 150 MB.')
+      if (file.size > MAX_ARCHIVE + 2_000_000) throw new Error('Choose a cookbook backup under 150 MB.')
       const { unzip, strFromU8 } = await import('fflate')
       let total = 0
       let invalid = false
@@ -86,7 +86,7 @@ export function BackupPanel() {
         else invalid = true
         return keep
       } }, (error, entries) => error ? reject(error) : resolve(entries)))
-      if (invalid || !files['recipe-box.json']) throw new Error('Choose a valid Recipe Box backup.')
+      if (invalid || !files['recipe-box.json']) throw new Error('Choose a valid cookbook backup.')
       const index = JSON.parse(strFromU8(files['recipe-box.json'])) as BackupIndex & { format: number }
       if (index.format !== 1 || !Array.isArray(index.recipeIds) || !Array.isArray(index.collections) ||
           !Array.isArray(index.queue) || !Array.isArray(index.history)) throw new Error('This backup format is not supported.')
@@ -131,7 +131,7 @@ export function BackupPanel() {
     <h2>Backup &amp; restore</h2>
     <p>Back up recipe versions, private notes, photos, collections, the meal queue, and cooking history. Keep your ZIP private.</p>
     <div className="actions"><button type="button" disabled={busy} onClick={download}>Download cookbook backup</button></div>
-    <label>Recipe Box backup ZIP<input type="file" accept=".zip,application/zip" disabled={busy}
+    <label>Abby’s Recipes backup ZIP<input type="file" accept=".zip,application/zip" disabled={busy}
       onChange={event => setFile(event.target.files?.[0])} /></label>
     <div className="actions"><button className="secondary" type="button" disabled={busy || !file} onClick={restore}>Restore missing recipes</button></div>
     <p>Existing recipes and collections are kept. Share links and shopping lists are excluded.</p>

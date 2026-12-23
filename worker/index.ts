@@ -25,7 +25,7 @@ async function route(request: Request, env: Env) {
   const db = env.DB
 
   if (method !== 'GET' && request.headers.get('Origin') !== url.origin) {
-    throw new HttpError(403, 'Open Recipe Box on this site to make changes.')
+    throw new HttpError(403, 'Open Abby’s Recipes on this site to make changes.')
   }
   if (pathname === '/api/session' && method === 'POST') return signIn(request, db, env.COOKBOOK_KEY)
   if (pathname === '/api/session' && method === 'GET') {
@@ -106,7 +106,7 @@ export default {
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status)
       // Error details from storage may contain private data or request values.
-      return json({ error: 'Recipe Box could not finish this request. Please try again.' }, 500)
+      return json({ error: 'Abby’s Recipes could not finish this request. Please try again.' }, 500)
     }
   },
 }

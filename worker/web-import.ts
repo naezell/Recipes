@@ -25,7 +25,7 @@ export function recipeSource(value: unknown) {
 async function recipeHtml(url: string, ownOrigin: string) {
   const signal = AbortSignal.timeout(10_000)
   for (let hop = 0; hop < 4; hop++) {
-    if (new URL(url).origin === ownOrigin) throw new HttpError(400, 'Choose a recipe website outside Recipe Box.')
+    if (new URL(url).origin === ownOrigin) throw new HttpError(400, 'Choose a recipe website outside Abby’s Recipes.')
     const response = await fetch(url, {
       headers: { Accept: 'text/html,application/xhtml+xml' }, redirect: 'manual', signal,
     })

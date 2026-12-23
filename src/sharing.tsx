@@ -104,7 +104,7 @@ export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: ()
         <ErrorText>{linksError}</ErrorText>
         {created ? <section className="panel">
           <p role="status">Link created for version {created.revision}.</p>
-          <LinkControls key={created.id} link={created} title={selected?.title ?? 'Recipe Box'} primary />
+          <LinkControls key={created.id} link={created} title={selected?.title ?? 'Shared recipe'} primary />
         </section> : <div className="actions">
           <button type="button" disabled={!selected || !links || busy} onClick={create}>{busy ? 'Working…' : 'Create link'}</button>
         </div>}
@@ -118,7 +118,7 @@ export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: ()
         {links?.length === 0 && <p>No active links.</p>}
         <ul className="link-list">{links?.map(link => <li key={link.id}>
           <p>Version {link.revision} · {link.includeNotes ? 'Notes included' : 'Notes private'}</p>
-          <LinkControls link={link} title="Recipe Box recipe" onRevoke={() => revoke(link)} />
+          <LinkControls link={link} title="Shared recipe" onRevoke={() => revoke(link)} />
         </li>)}</ul>
       </details>
       {selected && <FlagButton context={{ screen: 'Share', recipeId: recipe.id, revision: selected.revision }} />}
@@ -139,7 +139,7 @@ export function GuestPage() {
     }
   }, [])
   return <>
-    <header className="masthead no-print"><div className="wrap"><span className="brand">Recipe Box</span></div></header>
+    <header className="masthead no-print"><div className="wrap"><span className="brand">Shared recipe</span></div></header>
     <main className="wrap">
       {/^[a-f0-9]{64}$/.test(token) ? (new URLSearchParams(location.search).get('collection') === '1'
         ? <GuestBook key={token} token={token} /> : <GuestRecipe key={token} token={token} />)

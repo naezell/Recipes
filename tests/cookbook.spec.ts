@@ -288,3 +288,25 @@ test('pasting recipe text fills the editable draft', async ({ page }) => {
   await page.getByText('Unsorted text to review').click()
   await expect(page.getByText('See the reverse', { exact: true })).toBeVisible()
 })
+
+test('Abby can preview all ten themes and keep her choice across visits', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('Abby’s Recipes')
+  const picker = page.getByRole('combobox', { name: 'Theme' })
+  await expect(picker).toHaveValue('radio')
+  await expect(picker.locator('option')).toHaveCount(10)
+  const colors = new Set<string>()
+  for (let index = 0; index < 10; index++) {
+    await picker.selectOption({ index })
+    colors.add(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  expect(colors.size).toBe(10)
+  await signIn(page)
+  await expect(picker).toHaveValue('pixel')
+  await page.reload()
+  await expect(picker).toHaveValue('pixel')
+  await page.goto('/share')
+  await expect(page).toHaveTitle('Shared cookbook')
+  await expect(picker).toHaveCount(0)
+})
