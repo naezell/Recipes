@@ -196,7 +196,7 @@ export function CookMode({ recipe, scale, storageKey, close, onMade }: {
             <button type="button" className="quiet" aria-label={`Clear ${timer.label} timer`}
               onClick={() => setProgress(old => ({ ...old, timers: old.timers.filter(item => item.id !== timer.id) }))}>Clear</button></li>
         })}</ul>
-        <small>Keep Recipe Box open if you need the timer to sound.</small>
+        <small>Keep Abby’s Recipes open if you need the timer to sound.</small>
       </section>}
       {recipe.directions.length > 0 &&
         <nav className="actions cook-navigation" aria-label="Cooking steps">

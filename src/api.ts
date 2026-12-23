@@ -16,11 +16,11 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, token
       cache: 'no-store', referrerPolicy: 'no-referrer',
     })
   } catch {
-    throw new Error('Could not reach Recipe Box. Check your connection and try again.')
+    throw new Error('Could not reach Abby’s Recipes. Check your connection and try again.')
   }
   const payload = await response.json().catch(() => null)
   if (!response.ok || payload === null) {
-    throw new ApiError(response.status, payload?.error ?? 'Recipe Box could not finish this request.')
+    throw new ApiError(response.status, payload?.error ?? 'Abby’s Recipes could not finish this request.')
   }
   return payload
 }

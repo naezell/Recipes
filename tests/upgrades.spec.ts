@@ -162,7 +162,7 @@ test('collection shares, printable cookbook and backup download', async ({ page,
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/recipe-box-backup-.*\.zip/)
   const file = await download.path()
-  await page.getByLabel('Recipe Box backup ZIP').setInputFiles(file as string)
+  await page.getByLabel('Abby’s Recipes backup ZIP').setInputFiles(file as string)
   await page.getByRole('button', { name: 'Restore missing recipes' }).click()
   await expect(page.getByText(/Restored 0 recipes. Skipped [1-9]/)).toBeVisible()
 })

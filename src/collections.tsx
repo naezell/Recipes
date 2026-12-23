@@ -145,7 +145,7 @@ function BookOutput({ id, close }: { id: string; close: () => void }) {
         <summary>Active links ({links.data?.length ?? 0})</summary>
         <ul className="simple-list">{links.data?.map(link => <li className="collection-link" key={link.id}>
           <p>{link.includeNotes ? 'Notes included' : 'Notes private'} · {link.includePhotos ? 'Photos included' : 'Photos private'}</p>
-          <LinkControls link={link} title={book?.name ?? 'Recipe Box collection'} collection onRevoke={busy ? undefined : () => revoke(link)} />
+          <LinkControls link={link} title={book?.name ?? 'Shared collection'} collection onRevoke={busy ? undefined : () => revoke(link)} />
         </li>)}</ul>
       </details>
     </div>

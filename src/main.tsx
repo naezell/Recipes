@@ -1,3 +1,4 @@
+import { ThemePicker } from './theme'
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, message } from './api'
@@ -57,12 +58,13 @@ function OwnerApp() {
   }
   return <>
     <header className="masthead no-print"><div className="wrap">
-      <a className="brand" href="/" aria-label="Recipe Box cookbook"><span aria-hidden="true" className="brand-icon">✦</span>Recipe Box</a>
+      <a className="brand" href="/" aria-label="Abby’s Recipes cookbook"><span aria-hidden="true" className="brand-icon">✦</span>Abby’s Recipes</a>
+      <ThemePicker />
       {data?.signedIn && <nav aria-label="Cookbook"><a className="button quiet" href="/collections">Collections</a><a className="button quiet" href="/plan">Plan &amp; shop</a><a className="button quiet" href="/reports">Reports</a><button type="button" className="quiet" disabled={busy} onClick={logout}>Sign out</button></nav>}
     </div></header>
     <main className="wrap">
       <ErrorText>{error || logoutError}</ErrorText>
-      {!data && !error && <p role="status">Opening Recipe Box…</p>}
+      {!data && !error && <p role="status">Opening Abby’s Recipes…</p>}
       {data && !data.signedIn && <SignIn />}
       {data?.signedIn && <>
         {pathname !== '/' && <a className="back no-print" href="/">← My cookbook</a>}
