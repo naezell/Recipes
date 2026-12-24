@@ -1,3 +1,4 @@
+import { PasskeyButton } from './access'
 import { useEffect, useState } from 'react'
 import { api, message } from './api'
 import { Modal, ErrorText, useData } from './ui'
@@ -8,6 +9,11 @@ export function Gift() {
   const [visible, setVisible] = useState(() => {
     try { return !localStorage.getItem(opened) && !sessionStorage.getItem(opened) } catch { return false }
   })
+  const [offer,setOffer]=useState(()=>{try{return sessionStorage.getItem('gift-welcome')==='1'}catch{return false}})
+  function skip(){
+    setOffer(false)
+    try{sessionStorage.removeItem('gift-welcome')}catch{}
+  }
   function dismiss() {
     setVisible(false)
     try { sessionStorage.setItem(opened,'1'); localStorage.setItem(opened,'1') } catch { /* optional */ }
@@ -15,6 +21,11 @@ export function Gift() {
   return <>
     <button type="button" className="quiet" onClick={() => setVisible(true)}>Christmas letter</button>
     {visible && <Letter close={dismiss} />}
+    {!visible && offer && <Modal title="Make next time easy" close={skip}>
+      <p>On your own iPhone, save a passkey to sign in with Face ID or your device passcode. Your gift code works only once.</p>
+      <PasskeyButton register onDone={()=>{try{sessionStorage.removeItem('gift-welcome')}catch{}}}/>
+      <button className="quiet" onClick={skip}>Continue to my cookbook</button>
+    </Modal>}
   </>
 }
 

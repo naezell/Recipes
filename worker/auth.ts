@@ -2,7 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types'
 import { HttpError, json, readJson } from './http'
 
 const cookieName = '__Host-recipe_box'
-const sessionSeconds = 60 * 60 * 24 * 30
+export const sessionSeconds = 60 * 60 * 24 * 30
 const encoder = new TextEncoder()
 
 export function randomToken() {
@@ -17,22 +17,22 @@ export async function digest(value: string) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))))
 }
 
-async function matches(actual: string, expected: string) {
+export async function matches(actual: string, expected: string) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(expected),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(expected))
   return crypto.subtle.verify('HMAC', key, signature, encoder.encode(actual))
 }
 
-function cookie(token: string, seconds: number) {
+export function cookie(token: string, seconds: number) {
   return `${cookieName}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${seconds}`
 }
 
-function ownerToken(request: Request) {
+export function ownerToken(request: Request) {
   return request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-recipe_box=([a-f0-9]{64})(?=;|$)/)?.[1]
 }
 
-const sessionHash = (token: string, key: string) => digest(`session:${token}:${key}`)
+export const sessionHash = (token: string, key: string) => digest(`session:${token}:${key}`)
 
 export async function isOwner(request: Request, db: D1Database, key?: string) {
   const token = ownerToken(request)
