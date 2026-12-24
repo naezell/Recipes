@@ -3,7 +3,7 @@ import { parseScale } from '../src/quantities'
 import { MAX_PHOTOS } from '../src/recipe'
 import { checkedDate, checkedId } from './household'
 import { boundedString, HttpError, json, positiveInteger, readJson } from './http'
-import { decodePhoto, validatedFields } from './recipes'
+import { coverWrites, decodePhoto, validatedFields } from './recipes'
 import { recipeSource } from './web-import'
 
 export async function backupIndex(db: D1Database) {
@@ -31,7 +31,7 @@ export async function backupIndex(db: D1Database) {
 export async function backupRecipe(db: D1Database, id: string) {
   const [metadata, versions] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT id, created_at AS createdAt, favorite, raw_text AS rawText, source_url AS sourceUrl,
-      (SELECT COUNT(*) FROM source_photos WHERE recipe_id = recipes.id) AS photoCount FROM recipes WHERE id = ?`).bind(id),
+      (SELECT COUNT(*) FROM source_photos WHERE recipe_id = recipes.id) AS photoCount, (SELECT COUNT(*) FROM dish_covers WHERE recipe_id=recipes.id) AS coverCount FROM recipes WHERE id = ?`).bind(id),
     db.prepare('SELECT content, saved_at AS savedAt FROM recipe_versions WHERE recipe_id = ? ORDER BY revision').bind(id),
   ])
   const record = metadata.results[0]
@@ -57,7 +57,10 @@ function object(value: unknown): Record<string, unknown> {
 export async function restoreRecipe(request: Request, db: D1Database, id: string) {
   checkedId(id)
   if (await db.prepare('SELECT 1 FROM recipes WHERE id = ?').bind(id).first()) return json({ restored: false })
-  const body = await readJson(request, 24_000_000)
+  if (await db.prepare('SELECT 1 FROM deleted_recipes WHERE id=?').bind(id).first()) {
+    throw new HttpError(409,'Restore this recipe from Recently Deleted first.')
+  }
+  const body = await readJson(request, 33_000_000)
   const record = object(body.record)
   if (record.id !== id || !Array.isArray(record.versions) || !record.versions.length || record.versions.length > 1500) {
     throw new HttpError(400, 'The recipe backup is incomplete or too large to restore.')
@@ -69,6 +72,8 @@ export async function restoreRecipe(request: Request, db: D1Database, id: string
   const statements: D1PreparedStatement[] = [db.prepare(`INSERT INTO recipes (id, creation_key, created_at, favorite, raw_text, source_url)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`).bind(id, key, datetime(record.createdAt),
     Number(record.favorite === true), boundedString(record.rawText, 40_000, 'Import text'), recipeSource(record.sourceUrl ?? ''))]
+  if ((record.coverCount ?? 0) !== (Array.isArray(body.covers) ? body.covers.length : 0)) throw new HttpError(400,'Missing dish photos.')
+  statements.push(...coverWrites(db,id,body.covers,'creation_key=?',[key]))
   let versions: { revision: number; content: string; savedAt: string }[] = []
   let chars = 0
   function pushVersions() {

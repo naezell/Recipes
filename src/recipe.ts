@@ -13,6 +13,7 @@ export interface RecipeCard extends RecipeFields {
   id: string
   revision: number
   favorite: boolean
+  coverCount?: number
   dishPhotoId?: string | null
 }
 export interface RecipeDetail extends RecipeCard {

@@ -267,3 +267,26 @@ dialog::backdrop { background: #140b22bd; }
 .week-fields { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
 .week-fields label, .week-days article { min-width:0; }
 .delete-recipe { color: var(--error-ink); background: var(--error-surface); border-color: currentColor; }
+
+.letter { background: #fff8e8; color: #253c30; max-width: min(94vw,28rem); padding: 1.4rem; border: 5px double #a78244; text-align:center; font: 1.14rem/1.5 Georgia,serif; }
+.letter h2, .letter .quiet, .signature, .ornament { color:#97213a; }
+.letter .signature { font:italic 1.75rem Georgia,serif; }
+.letter button:not(.quiet) { background:#124635;color:white;border-color:#124635; }
+.ornament { margin:.5rem auto 1rem; }
+.recents, .resume { margin-block:.6rem; overflow-wrap:anywhere; }
+.recents a { display:block;padding:.6rem; }
+.recents summary, .toolbox summary { cursor:pointer;font-weight:bold; padding-block:.7rem }
+.toolbox { margin-top:1rem; }
+.tool-logo { width:64px; border-radius:22%; }
+.brand-icon img { width:32px;height:32px;display:block;border-radius:22%; }
+@media(max-width:355px){.brand-icon img{width:24px;height:24px}}
+.gallery {display:flex;gap:.6rem;overflow-x:auto;padding:.5rem 0}
+.gallery img {width:8rem;height:7rem;object-fit:cover;border-radius:.5rem}
+.gallery>div{min-width:9rem}
+.gallery button {font-size:.9rem}
+.letter .dialog-heading { display:block; }
+.letter .dialog-heading button {display:none}
+.letter h2 {font-size:clamp(1.6rem,7vw,2.25rem); text-wrap:balance}
+.letter button:focus-visible {outline-color:#9c6730}
+.letter {border-radius:1.15rem; padding:clamp(1rem,5vw,2.3rem); background:radial-gradient(ellipse at top,#fffdfa,#fff3d8)}
+.editor fieldset { min-width:0; margin:0; border:1px solid var(--border); border-radius:.8rem; }

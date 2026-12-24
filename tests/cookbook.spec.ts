@@ -5,6 +5,7 @@ const key = 'synthetic-test-cookbook-key-ample-length'
 async function signIn(page: Page) {
   await page.goto('/')
   await page.getByLabel('Cookbook passphrase').fill(key)
+  await page.evaluate(()=>localStorage.setItem('christmas-note-2026','1'))
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'My cookbook' })).toBeVisible()
 }
@@ -335,8 +336,8 @@ test('deleting a recipe requires confirmation and leaves other recipes intact', 
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await page.reload()
   await remove.click()
-  await dialog.getByRole('button', { name: 'Delete permanently' }).click()
+  await dialog.getByRole('button', { name: 'Move to Recently Deleted' }).click()
   await expect(page.getByRole('heading', { name: 'My cookbook' })).toBeVisible()
-  await expect(page.getByText('Keep this cake').first()).toBeVisible()
+  await expect(page.locator('.card').getByText('Keep this cake')).toBeVisible()
   await expect(page.getByText('Duplicate pie')).toHaveCount(0)
 })

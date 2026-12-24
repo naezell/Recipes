@@ -6,6 +6,7 @@ export interface RecipeBackup {
   favorite: boolean
   rawText: string
   sourceUrl: string
+  coverCount?: number
   photoCount: number
   versions: { recipe: RecipeFields; savedAt: string }[]
 }

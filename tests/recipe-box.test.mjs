@@ -68,7 +68,8 @@ test('private APIs, atomic revisions, share allowlist, revocation, and report co
   const recipe = { ...blankRecipe, title: 'Supper Rolls', ingredients: ['1 cup flour'], directions: ['Bake.'], notes: 'Keep this private.' }
   const creationKey = crypto.randomUUID()
   const create = payload => call('/recipes', { method: 'POST', payload })
-  const createData = { recipe, creationKey, rawText: 'private import data' }
+  const photo = 'data:image/jpeg;base64,/9j//9k='
+  const createData = { recipe, creationKey, rawText: 'private import data', covers:[photo], photos:[photo] }
   const [created, replay] = await Promise.all([create(createData), create(createData)])
   assert.deepEqual([created.status, replay.status].sort(), [200, 201])
   const { id } = await created.json()
@@ -144,6 +145,22 @@ test('private APIs, atomic revisions, share allowlist, revocation, and report co
   assert.equal((await call(path)).status, 404)
   assert.equal((await call('/shared', { auth: false, token: withNotes.token })).status, 404)
   assert.equal((await (await call('/reports')).json())[0].recipeId, null)
+  for (const route of ['/trash','/dedication',path+'/covers/1']) assert.equal((await call(route, { auth:false })).status,401)
+  const trash = async () => (await call('/trash')).json()
+  const [{ticket}] = await trash()
+  assert.equal((await call('/trash/'+ticket,{method:'POST',auth:false})).status,401)
+  assert.equal((await call('/trash/'+ticket,{method:'POST'})).status,200)
+  assert.equal((await call(path+'/covers/1')).status,200)
+  assert.equal((await call(path+'/photos/1')).status,200)
+  assert.equal((await (await call(path)).json()).revision,4)
+  assert.equal((await call('/shared', { auth:false, token:withNotes.token })).status,404)
+  assert.equal((await remove(4)).status,200)
+  assert.equal((await call('/trash/'+ticket,{method:'DELETE'})).status,404)
+  const again=(await trash())[0]
+  await db.prepare('UPDATE deleted_recipes SET expires=0 WHERE ticket=?').bind(again.ticket).run()
+  assert.equal((await call('/trash/'+again.ticket,{method:'POST'})).status,404)
+  await call('/recipes')
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM deleted_covers').first()).n,0)
   assert.equal((await call('/session', { method: 'DELETE' })).status, 200)
   assert.equal((await call(path)).status, 401)
   for (let attempt = 0; attempt < 6; attempt++) {

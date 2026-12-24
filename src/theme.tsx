@@ -34,6 +34,13 @@ function applyTheme({ mode, everyday }: ReturnType<typeof preferences>) {
   const id = mode === 'auto' ? seasonalTheme(new Date()) ?? everyday : mode
   const root = document.documentElement
   root.dataset.theme = id
+  for (const rel of ["apple-touch-icon","icon"]) {
+    const link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`) ?? document.createElement("link")
+    link.rel=rel
+    link.sizes.value="180x180"
+    link.href="/marks/"+id+".png"
+    if (!link.isConnected) document.head.append(link)
+  }
   root.toggleAttribute('data-holiday', Object.hasOwn(holidays, id))
   const color = getComputedStyle(root).getPropertyValue('--masthead').trim()
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
@@ -91,4 +98,16 @@ export function ThemePicker() {
       </optgroup>
     </select>
   </label>
+}
+
+export function ThemeIcon() {
+  const [id,setId] = useState(document.documentElement.dataset.theme)
+  useEffect(()=>{
+    const refresh = () => setId(document.documentElement.dataset.theme)
+    const observer = new MutationObserver(refresh)
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
+    refresh()
+    return ()=>observer.disconnect()
+  },[])
+  return <img className="tool-logo" alt="" src={'/marks/'+id+'.png'} />
 }

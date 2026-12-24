@@ -6,6 +6,7 @@ import { PHOTO_BYTES } from './recipe'
 import { ErrorText } from './ui'
 
 const MAX_ARCHIVE = 150_000_000
+const coverPath = (id: string, n: number) => `covers/${id}/${n}.jpg`
 const photoPath = (id: string, page: number) => `photos/${id}/${page}.jpg`
 const recipePath = (id: string) => `recipes/${id}.json`
 const cookingPath = (id: string) => `cooking/${id}.jpg`
@@ -48,6 +49,7 @@ export function BackupPanel() {
       for (const [position, id] of index.recipeIds.entries()) {
         setStatus(`Backing up recipe ${position + 1} of ${index.recipeIds.length}…`)
         const record = await api<RecipeBackup>(`/backup/recipes/${id}`)
+        for (let i=1; i<=(record.coverCount ?? 0); i++) add(coverPath(id,i),await image(`/recipes/${id}/covers/${i}`))
         add(recipePath(id), strToU8(JSON.stringify(record)))
         for (let page = 1; page <= record.photoCount; page++) add(photoPath(id, page), await image(`/recipes/${id}/photos/${page}`))
       }
@@ -78,7 +80,7 @@ export function BackupPanel() {
       let invalid = false
       const input = new Uint8Array(await file.arrayBuffer())
       const files = await new Promise<Record<string, Uint8Array>>((resolve, reject) => unzip(input, { filter: entry => {
-        const isPhoto = /^(?:photos\/[0-9a-f-]{36}\/[1-4]|cooking\/[0-9a-f-]{36})\.jpg$/.test(entry.name)
+        const isPhoto = /^(?:(?:photos|covers)\/[0-9a-f-]{36}\/[1-4]|cooking\/[0-9a-f-]{36})\.jpg$/.test(entry.name)
         const isMetadata = entry.name === 'recipe-box.json' || /^recipes\/[0-9a-f-]{36}\.json$/.test(entry.name)
         const keep = (isPhoto ? entry.originalSize <= PHOTO_BYTES : isMetadata && entry.originalSize <= 16_000_000)
           && entry.originalSize + total <= MAX_ARCHIVE
@@ -99,6 +101,8 @@ export function BackupPanel() {
         for (let page = 1; page <= record.photoCount; page++) {
           if (!files[photoPath(id, page)]) throw new Error('The backup is missing a source card.')
         }
+        if (record.coverCount !== undefined && (!Number.isInteger(record.coverCount) || record.coverCount < 0 || record.coverCount > 4)) throw new Error('Invalid dish photo count.')
+        for (let i=1; i<=(record.coverCount ?? 0); i++) if (!files[coverPath(id,i)]) throw new Error('Missing dish photo.')
         return record
       })
       if (index.history.some(row => row.hasPhoto && (!uuid.test(row.id) || !files[cookingPath(row.id)]))) {
@@ -107,8 +111,9 @@ export function BackupPanel() {
       let added = 0
       for (const [position, record] of records.entries()) {
         setStatus(`Restoring recipe ${position + 1} of ${records.length}…`)
+        const covers = Array.from({length: record.coverCount ?? 0}, (_,i) => dataUrl(files[coverPath(record.id,i+1)]))
         const photos = Array.from({ length: record.photoCount }, (_, i) => dataUrl(files[photoPath(record.id, i + 1)]))
-        const result = await api<{ restored: boolean }>(`/backup/recipes/${record.id}`, 'POST', { record, photos })
+        const result = await api<{ restored: boolean }>(`/backup/recipes/${record.id}`, 'POST', { record, photos, covers })
         if (result.restored) added++
       }
       for (const [kind, items] of [['collection', index.collections], ['queue', index.queue], ['cooked', index.history]] as const) {

@@ -1,3 +1,4 @@
+import { CardExport } from './export-card'
 import { recipeText } from './recipe-text'
 import { useEffect, useState } from 'react'
 import { GuestBook } from './collections'
@@ -51,7 +52,8 @@ function RecipeCopy({ text }: { text: string }) {
 
 export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: () => void }) {
   const base = `/recipes/${recipe.id}`
-  const [linkMode, setLinkMode] = useState(false)
+  const [mode,setMode] = useState('copy')
+  const linkMode = mode === 'link'
   const [original, setOriginal] = useState(false)
   const [notes, setNotes] = useState(false)
   const [created, setCreated] = useState<ShareLink>()
@@ -85,9 +87,10 @@ export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: ()
   }
   return <Modal title="Share recipe" close={close}>
     <div className="editor">
-      <label>Share as<select disabled={busy} value={linkMode ? 'link' : 'copy'}
-        onChange={event => { setLinkMode(event.target.value === 'link'); setCreated(undefined); setError('') }}>
+      <label>Share as<select disabled={busy} value={mode}
+        onChange={event => { setMode(event.target.value); setCreated(undefined); setError('') }}>
         <option value="copy">Recipe copy (no link)</option>
+        <option value="card">Recipe card (image or PDF)</option>
         <option value="link">Guest link</option>
       </select></label>
       <label>Version to share<select disabled={busy} value={original ? 'original' : 'current'}
@@ -98,7 +101,8 @@ export function ShareDialog({ recipe, close }: { recipe: RecipeDetail; close: ()
         Include my notes
       </label>
       <ErrorText>{error || (original ? originalError : latestError)}</ErrorText>
-      {!linkMode && selected && <RecipeCopy key={selected.revision + '-' + notes} text={recipeText(selected, notes)} />}
+      {mode === 'card' && selected && <CardExport key={selected.revision + '-' + notes} recipe={selected} notes={notes} />}
+      {mode === 'copy' && selected && <RecipeCopy key={selected.revision + '-' + notes} text={recipeText(selected, notes)} />}
       {linkMode && <>
         <p>Anyone who receives the link can read the recipe and any notes shown in this preview.</p>
         <ErrorText>{linksError}</ErrorText>

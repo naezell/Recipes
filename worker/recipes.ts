@@ -1,3 +1,4 @@
+import { archive } from './recovery'
 import type { D1Database } from '@cloudflare/workers-types'
 import { FIELD_LIMITS, LINE_LIMITS, MAX_PHOTOS, PHOTO_BYTES, type RecipeFields } from '../src/recipe'
 import { recipeSource } from './web-import'
@@ -9,11 +10,12 @@ interface VersionRow {
   favorite: number
   content: string
   sourceUrl: string
+  coverCount: number
 }
 
 const parse = (row: VersionRow): RecipeFields => JSON.parse(row.content)
-const card = (row: VersionRow) => ({ ...parse(row), id: row.id, revision: row.revision, favorite: Boolean(row.favorite) })
-const versionQuery = `SELECT r.id, r.favorite, v.revision, v.content, r.source_url AS sourceUrl FROM recipes r
+const card = (row: VersionRow) => ({ ...parse(row), id: row.id, revision: row.revision, favorite: Boolean(row.favorite), coverCount: row.coverCount })
+const versionQuery = `SELECT r.id, r.favorite, v.revision, v.content, r.source_url AS sourceUrl, (SELECT COUNT(*) FROM dish_covers WHERE recipe_id=r.id) AS coverCount FROM recipes r
   JOIN recipe_versions v ON v.recipe_id = r.id`
 const latest = '(SELECT MAX(revision) FROM recipe_versions WHERE recipe_id = r.id)'
 
@@ -67,8 +69,16 @@ export function decodePhoto(photo: unknown) {
   return bytes.buffer
 }
 
+export function coverWrites(db: D1Database, id: string, input: unknown, guard = '1', params: (string | number)[] = []) {
+  if (input === undefined) return []
+  if (!Array.isArray(input) || input.length > 4) throw new HttpError(400, 'Keep up to four dish photos.')
+  return input.map((value, i) => db.prepare(`INSERT INTO dish_covers(recipe_id,slot,image)
+    SELECT id,?,? FROM recipes WHERE id=? AND ${guard}`).bind(i+1,decodePhoto(value),id,...params))
+}
+
 export async function cookbook(request: Request, db: D1Database) {
   if (request.method === 'GET') {
+    await db.prepare('DELETE FROM deleted_recipes WHERE expires<=unixepoch()').run()
     const rows = await db.prepare(`SELECT recipe.*, (
         SELECT id FROM cooking_log WHERE recipe_id = recipe.id AND photo IS NOT NULL
         ORDER BY cooked_on DESC, rowid DESC LIMIT 1
@@ -79,7 +89,7 @@ export async function cookbook(request: Request, db: D1Database) {
     return json(rows.results.map(row => ({ ...card(row), dishPhotoId: row.dishPhotoId })))
   }
 
-  const body = await readJson(request, 8_500_000)
+  const body = await readJson(request, 17_000_000)
   const key = boundedString(body.creationKey, 36, 'Save key')
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) {
     throw new HttpError(400, 'The save key is invalid.')
@@ -97,6 +107,7 @@ export async function cookbook(request: Request, db: D1Database) {
       .bind(id, key, rawText, source),
     db.prepare('INSERT INTO recipe_versions (recipe_id, revision, content) SELECT id, 1, ? FROM recipes WHERE id = ?')
       .bind(content, id),
+    ...coverWrites(db, id, body.covers),
     ...photos.map((photo, index) => db.prepare(
       'INSERT INTO source_photos (recipe_id, page, image) SELECT id, ?, ? FROM recipes WHERE id = ?',
     ).bind(index + 1, photo, id)),
@@ -120,17 +131,26 @@ export async function recipeDetail(db: D1Database, id: string, revision?: number
 }
 
 export async function saveVersion(request: Request, db: D1Database, id: string, restore: boolean) {
-  const body = await readJson(request, 600_000)
+  const body = await readJson(request, 9_000_000)
   const base = positiveInteger(body.baseRevision)
   const content = restore
     ? (await getVersion(db, id, positiveInteger(body.revision))).content
     : JSON.stringify(validatedFields(body.recipe))
   // The comparison and append happen in a single write, including across simultaneous requests.
-  const inserted = await db.prepare(`INSERT INTO recipe_versions (recipe_id, revision, content)
+  const updatePhotos = !restore && body.covers !== undefined
+  const guard = '(SELECT MAX(revision) FROM recipe_versions WHERE recipe_id=? )=?'
+  const result = await db.batch([
+    ...(updatePhotos ? [
+      db.prepare(`DELETE FROM dish_covers WHERE recipe_id=? AND ${guard}`).bind(id,id,base),
+      ...coverWrites(db,id,body.covers,guard,[id,base]),
+    ] : []),
+    db.prepare(`INSERT INTO recipe_versions (recipe_id, revision, content)
     SELECT recipe_id, revision + 1, ? FROM recipe_versions
     WHERE recipe_id = ? AND revision = ? AND (? OR content <> ?)
       AND revision = (SELECT MAX(revision) FROM recipe_versions WHERE recipe_id = ?)
-    RETURNING revision`).bind(content, id, base, Number(restore), content, id).first<{ revision: number }>()
+    RETURNING revision`).bind(content, id, base, Number(restore || updatePhotos), content, id),
+  ])
+  const inserted = result.at(-1)!.results[0]
   if (inserted) return json(inserted, 201)
   const current = await getVersion(db, id)
   if (current.revision !== base) throw new HttpError(409, 'This recipe was updated on another device. Your draft is still here.')
@@ -145,8 +165,10 @@ export async function favoriteRecipe(request: Request, db: D1Database, id: strin
   return json({ favorite })
 }
 
-export async function sourcePhoto(db: D1Database, id: string, page: number) {
-  const image = await db.prepare('SELECT image FROM source_photos WHERE recipe_id = ? AND page = ?')
+export async function sourcePhoto(db: D1Database, id: string, page: number, cover = false) {
+  const image = await db.prepare(cover
+    ? 'SELECT image FROM dish_covers WHERE recipe_id = ? AND slot = ?'
+    : 'SELECT image FROM source_photos WHERE recipe_id = ? AND page = ?')
     .bind(id, page).first<number[]>('image')
   if (!image) throw new HttpError(404, 'Photo not found.')
   return new Response(Uint8Array.from(image), { headers: { ...privateHeaders, 'Content-Type': 'image/jpeg' } })
@@ -176,9 +198,10 @@ export async function deleteRecipe(request: Request, db: D1Database, id: string)
   const guard = 'recipe_id = ?1 AND (SELECT MAX(revision) FROM recipe_versions WHERE recipe_id = ?1) = ?2'
   const tables = [
     'share_links', 'collection_link_recipes', 'collection_recipes', 'cooking_log',
-    'week_meals', 'meal_queue', 'source_photos', 'recipe_versions',
+    'week_meals', 'meal_queue', 'source_photos', 'dish_covers', 'recipe_versions',
   ]
   const results = await db.batch([
+    ...archive(db, id, revision),
     db.prepare(`UPDATE problem_reports SET recipe_id = NULL, revision = NULL, recipe_title = NULL WHERE ${guard}`)
       .bind(id, revision),
     ...tables.map(table => db.prepare(`DELETE FROM ${table} WHERE ${guard}`).bind(id, revision)),
