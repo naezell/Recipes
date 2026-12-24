@@ -81,14 +81,17 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
     } catch (error) { setError(message(error)) }
     finally { setBusy(false) }
   }
-  async function scan() {
+  async function scan(extra: File[] = []) {
+    if (!extra.length && rawText && !confirm('Replace the import text with a new scan?')) return
+    if (extra.length > 4) { setError('Add up to four more pages at a time.'); return }
     setBusy(true)
     setError('')
     setProgress('Starting the printed text reader…')
     const pages: string[] = []
     try {
       const { scanPrinted } = await import('./printed-ocr')
-      await scanPrinted(photos, setProgress, (index, result) => { pages[index] = result })
+      const sources = extra.length ? await Promise.all(extra.map(file => preparePhoto(file))) : photos
+      await scanPrinted(sources, setProgress, (index, result) => { pages[index] = result })
       setProgress(pages.some(Boolean)
         ? 'Printed text is ready to review. Choose Fill recipe draft to use it.'
         : 'No text was recognized. Try a clearer photo, paste text, or enter the recipe manually.')
@@ -96,7 +99,16 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
       setProgress(pages.some(Boolean) ? 'Partial scan is available below.' : '')
       setError(`The scan did not finish. ${message(error)}`)
     } finally {
-      if (pages.some(Boolean)) update({ ...value, rawText: pages.filter(Boolean).join('\n\n').slice(0, 40_000) })
+      if (pages.some(Boolean)) {
+        const combined = [extra.length ? rawText : '', ...pages].filter(Boolean).join('\n\n')
+        if (combined.length > 40_000) {
+          setProgress('')
+          setError('Scan exceeds the text limit. Try fewer pages. Previous text was kept.')
+        } else {
+          update({ ...value, rawText: combined })
+          if (pages.some(page => !page)) setError('Some pages had no readable text. Check each page before saving.')
+        }
+      }
       setBusy(false)
     }
   }
@@ -170,13 +182,21 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
       <button type="button" className="secondary" disabled={disabled} aria-pressed={mode === 'manual'} onClick={() => setMode('manual')}>Enter manually</button>
     </div>
     {mode === 'scan' && <div className="photo-inputs">
-      <p>Up to four pages. Use JPEG, PNG, WebP, or HEIC if your browser can open it.</p>
+      <p>Attach up to four pages. After reading them, you can scan more pages as text. Use JPEG, PNG, WebP, or HEIC if your browser can open it.</p>
       <label>Take photo<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" capture="environment"
         disabled={disabled || photos.length >= MAX_PHOTOS} onChange={event => { void add(event.target.files); event.target.value = '' }} /></label>
       <label>Choose photos<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple
         disabled={disabled || photos.length >= MAX_PHOTOS} onChange={event => { void add(event.target.files); event.target.value = '' }} /></label>
       {photos.length > 0 && <div className="actions">
-        <button type="button" disabled={disabled} onClick={scan}>Read printed text</button>
+        <button type="button" disabled={disabled} onClick={() => void scan()}>Read printed text</button>
+        {rawText && <label>Scan more pages (text only)
+          <input type="file" accept="image/*" multiple disabled={disabled} onChange={event => {
+            const files = Array.from(event.target.files ?? [])
+            if (files.length) void scan(files)
+            event.target.value = ''
+          }} />
+          Add up to four at a time. Only the text from these extra pages is kept.
+        </label>}
         {settings?.handwriting && <button type="button" className="secondary" disabled={disabled} onClick={handwriting}>Read handwriting with Cloudflare AI</button>}
       </div>}
     </div>}
@@ -217,8 +237,18 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
     </details>}
     {(mode === 'paste' || mode==='social' || rawText) && <div className="editor">
       {mode === 'paste' && <p>Paste a recipe here. On iPhone you can copy text from a photo with Live Text.</p>}
+      {mode === 'paste' && <details>
+        <summary>Use ChatGPT for tricky photos</summary>
+        <p>Copy this prompt into ChatGPT with all the photos for one recipe. Paste the answer below. This app sends nothing to ChatGPT.</p>
+        <textarea readOnly rows={5} aria-label="Recipe transcription prompt" onFocus={event => event.target.select()}
+          value="Read these photos as one recipe. Return plain text only, no markdown. Start with the title by itself. Use Ingredients, Directions and Notes as headings on separate lines. Put one base ingredient per line and number each step. Preserve all fractions, ranges, temperatures, times and personal wording. Keep optional variations, oven notes and tips in Notes. Remove repeated headers and decorative bullets. Mark uncertainty with [unclear]. Never guess." />
+      </details>}
       <label>Import text<textarea rows={5} maxLength={40_000} disabled={disabled} value={rawText}
         onChange={event => update({ ...value, rawText: event.target.value })} /></label>
+      {rawText && <p>Check fractions against the original, including any mix-ins. Existing notes are kept if you already typed them.</p>}
+      {parsed.recipe.notes && <details><summary>Review imported notes and variations</summary>
+        <p style={{whiteSpace:'pre-wrap'}}>{parsed.recipe.notes}</p>
+      </details>}
       {parsed.suspiciousIngredients.length > 0 && <div>
         <p>Check these quantities against the source photo.</p>
         <ul>{parsed.suspiciousIngredients.map((line, index) => <li key={index}>{line}</li>)}</ul>

@@ -8,9 +8,9 @@ test('the import parser preserves fractions and keeps miscellaneous text for rev
   const result = parseRecipeText('Oat Cake\nYield: 8 slices\nIngredients: 1 ½ cups oats\n¾ cup flour\nInstructions\n1. Stir well.\nNotes: Card stained')
   assert.deepEqual(result.recipe, {
     ...blankRecipe, title: 'Oat Cake', yield: '8 slices',
-    ingredients: ['1 ½ cups oats', '¾ cup flour'], directions: ['Stir well.'],
+    notes: 'Card stained', ingredients: ['1 ½ cups oats', '¾ cup flour'], directions: ['Stir well.'],
   })
-  assert.deepEqual(result.unclassified, ['Card stained'])
+  assert.deepEqual(result.unclassified, [])
   assert.deepEqual(parseRecipeText(' \n').recipe, blankRecipe)
 })
 
