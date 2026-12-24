@@ -170,6 +170,7 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
           directions: recipe.directions.length ? recipe.directions.join('\n') : current.directions,
           yield: recipe.yield || current.yield, totalTime: recipe.totalTime || current.totalTime,
           category: recipe.category || current.category,
+          notes: current.notes || recipe.notes || '',
         }))} />}
       <label>Title<input required maxLength={FIELD_LIMITS.title} value={draft.title} onChange={event => change('title', event.target.value)} /></label>
       <div className="field-grid">

@@ -63,10 +63,15 @@ export async function scanPrinted(pages: string[], progress: (text: string) => v
   try {
     for (page = 0; page < pages.length; page++) {
       const image = await prepareForOcr(pages[page])
-      const layout = image === pages[page] ? PSM.SINGLE_BLOCK : PSM.AUTO
+      const layout = PSM.AUTO
       await Promise.race([worker.setParameters({ tessedit_pageseg_mode: layout }), failed])
       const { data } = await Promise.race([worker.recognize(image), failed])
-      onPage(page, data.text.trim())
+      let text = data.text.trim()
+      if (!text && image === pages[page]) {
+        await Promise.race([worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK }), failed])
+        text = (await Promise.race([worker.recognize(image), failed])).data.text.trim()
+      }
+      onPage(page, text)
     }
   } finally {
     await worker.terminate()
