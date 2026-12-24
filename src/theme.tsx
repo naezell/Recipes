@@ -31,7 +31,7 @@ function preferences() {
 }
 
 function applyTheme({ mode, everyday }: ReturnType<typeof preferences>) {
-  const id = mode === 'auto' ? seasonalTheme(new Date()) ?? everyday : mode
+  const id = location.pathname === '/christmas' ? 'christmas' : mode === 'auto' ? seasonalTheme(new Date()) ?? everyday : mode
   const root = document.documentElement
   root.dataset.theme = id
   for (const rel of ["apple-touch-icon","icon"]) {

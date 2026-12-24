@@ -1,3 +1,4 @@
+import { giftRoute, Welcome, PasskeyButton } from './access'
 import { Trash } from './gift'
 import { ThemePicker, ThemeIcon } from './theme'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -28,7 +29,9 @@ function SignIn() {
     finally { setBusy(false) }
   }
   return <section className="panel sign-in">
+    <div className="season-art" aria-hidden="true" />
     <h1>Open your cookbook</h1>
+    <PasskeyButton />
     <form onSubmit={submit}>
       <label>Cookbook passphrase<input required type="password" name="password" autoComplete="current-password" value={passphrase} onChange={event => setPassphrase(event.target.value)} /></label>
       <ErrorText>{error}</ErrorText>
@@ -66,8 +69,8 @@ function OwnerApp() {
     <main className="wrap">
       <ErrorText>{error || logoutError}</ErrorText>
       {!data && !error && <p role="status">Opening Abby’s Recipes…</p>}
-      {data && !data.signedIn && <SignIn />}
-      {data?.signedIn && <>
+      {giftRoute ? <Welcome /> : data && !data.signedIn && <SignIn />}
+      {!giftRoute && data?.signedIn && <>
         {pathname !== '/' && <a className="back no-print" href="/">← My cookbook</a>}
         {pathname === '/' ? <Cookbook /> : pathname === '/trash' ? <Trash /> : pathname === '/new' ? <EditorPage /> : recipe?.[2] ? <EditorPage id={recipe[1]} />
           : recipe ? <Detail id={recipe[1]} revision={revision} /> : pathname === '/reports' ? <ReportInbox /> : pathname === '/plan' ? <PlanPage />

@@ -290,3 +290,16 @@ dialog::backdrop { background: #140b22bd; }
 .letter button:focus-visible {outline-color:#9c6730}
 .letter {border-radius:1.15rem; padding:clamp(1rem,5vw,2.3rem); background:radial-gradient(ellipse at top,#fffdfa,#fff3d8)}
 .editor fieldset { min-width:0; margin:0; border:1px solid var(--border); border-radius:.8rem; }
+
+.welcome {max-width:27rem;padding:0;margin:0 auto;overflow:hidden;text-align:center}
+.welcome-copy {padding:.7rem 1.1rem .25rem}
+.welcome-copy h1 {font-size:clamp(1.7rem,7vw,2.25rem);color:#173c2b;margin-bottom:.3em}
+.welcome-copy button {width:100%;font: bold 1.35rem Georgia,serif;min-height:52px;margin-bottom:.8rem}
+.welcome-copy a {font-size:.92rem}
+.passkey {display:grid;gap:.6rem;margin-block:1rem}
+.sign-in .passkey button {width:100%}
+.sign-in h1 {font-size:clamp(1.7rem,6vw,2.2rem);text-align:center}
+.sign-in {overflow:hidden; margin-top:0}
+[data-holiday] .sign-in .season-art {margin:calc(-1 * clamp(.8rem,3vw,1.4rem)) calc(-1 * clamp(.8rem,3vw,1.4rem)) .75rem}
+main:has(.welcome), main:has(.sign-in) {padding-top:.6rem}
+.toolbox p button {margin:.6rem 0;display:block}

@@ -1,3 +1,4 @@
+import { access } from './access'
 import { recentlyDeleted } from './recovery'
 import { pantryApi } from './pantry'
 import { weekApi } from './week'
@@ -28,6 +29,7 @@ async function route(request: Request, env: Env) {
   if (method !== 'GET' && request.headers.get('Origin') !== url.origin) {
     throw new HttpError(403, 'Open Abby’s Recipes on this site to make changes.')
   }
+  if (pathname.startsWith('/api/access/')) return access(request, db, env.COOKBOOK_KEY)
   if (pathname === '/api/session' && method === 'POST') return signIn(request, db, env.COOKBOOK_KEY)
   if (pathname === '/api/session' && method === 'GET') {
     return json({ signedIn: await isOwner(request, db, env.COOKBOOK_KEY) })

@@ -1,3 +1,4 @@
+import { AccessPanel } from './access'
 import { Gift, Recent } from './gift'
 import { ThemeIcon } from './theme'
 import { useState } from 'react'
@@ -122,6 +123,7 @@ export function Cookbook() {
     <details className="toolbox no-print"><summary>iPhone Home Screen icon</summary>
       <ThemeIcon /><p>Choose a theme, then in Safari tap Share → Add to Home Screen. To refresh an older icon, add the new one first. iOS may keep an installed icon when the cookbook theme changes.</p>
     </details>
+    <AccessPanel />
     <FlagButton context={{ screen: 'Cookbook' }} />
   </>
 }
