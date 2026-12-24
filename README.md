@@ -76,3 +76,11 @@ The browser acceptance suite covers Chromium. Check physical iPhone Safari camer
 Apply migration 0006_week.sql before release. In Plan & shop choose Weekly planner. Pick a day and search by ingredient or recipe. Queued meals and favorites get priority. Enter the usual and planned serving counts or choose a multiplier. Open a scheduled meal to cook at the saved scale. Drag a meal to another day or use Move or remove on a phone.
 
 Build grocery list previews unsent meals. Uncheck ingredients you have. Sending marks each included meal as shopped. Removing or rescheduling a meal leaves existing groceries alone. Grocery categories are estimates. Weekly slots are private household records and are separate from the older queue and ZIP backup.
+
+### Voice controls and imports
+
+In Cook Mode, opt into English voice controls in a browser with SpeechRecognition. Recognition may use the browser vendor’s speech service. Closing Cook Mode, backgrounding the app or saying “stop listening” ends the session. “Repeat” displays the scaled step in a screen-reader live region. “Start a timer” uses a single unambiguous step duration. Otherwise say a duration, such as “set a five minute timer”.
+
+In Add recipe, Instagram & TikTok reads accessible public post descriptions and TikTok video metadata. It does not use login cookies or transcribe videos. Review the caption before filling the draft. For private or incomplete posts, paste the caption or scan screenshots.
+
+Import PDF processes up to four consecutive pages from an unlocked file up to 30 MB locally. Selected pages become source images. Pages with little selectable text go through the printed text reader. Check incomplete scans and multi-column layouts against the page previews.
