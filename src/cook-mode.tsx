@@ -1,3 +1,4 @@
+import {HandsFree} from './hands-free'
 import { useEffect, useRef, useState } from 'react'
 import type { SharedRecipe } from './recipe'
 import { scaleText, cookingStep, displayAmount, normalScale, parseScale, sameAmount, scaleLine, scaleYield, type Amount } from './quantities'
@@ -160,15 +161,19 @@ export function CookMode({ recipe, scale, storageKey, close, onMade }: {
     }
   }, [awake])
 
-  function start(seconds: number, label: string) {
+  function enableTimers() {
     try {
       if ('AudioContext' in window) {
         audio.current ??= new AudioContext()
         void audio.current.resume().catch(() => {})
       }
     } catch { /* the visual timer remains available */ }
+  }
+
+  function start(seconds: number, label: string) {
+    enableTimers()
     setNow(Date.now())
-    setProgress(old => ({ ...old, timers: [...old.timers, { id: crypto.randomUUID(), label, end: Date.now() + seconds * 1000 }] }))
+    setProgress(old => old.timers.length>=8 ? old : ({ ...old, timers: [...old.timers, { id: crypto.randomUUID(), label, end: Date.now() + seconds * 1000 }] }))
   }
 
   return <Modal title="Cook mode" close={close} className="cook-dialog">
@@ -178,6 +183,21 @@ export function CookMode({ recipe, scale, storageKey, close, onMade }: {
       {'wakeLock' in navigator && <label className="check">
         <input type="checkbox" checked={awake} onChange={event => { setNotice(''); setAwake(event.target.checked) }} />Keep screen awake
       </label>}
+      <HandsFree onEnable={enableTimers} run={action=>{
+        if(!action)return 'Try “next step” or “set a five minute timer”.'
+        if(action==='next'||action==='back'){
+          const target=current+(action==='next'?1:-1)
+          if(target<0 || target>=recipe.directions.length)return 'No more steps in that direction.'
+          setProgress(old=>({...old,step:target}))
+          return 'Step '+(target+1)+' of '+recipe.directions.length
+        }
+        if(action==='repeat')return instruction.text || 'No directions for this recipe.'
+        const timer=action==='timer' ? timeOptions.length===1 ? timeOptions[0] : null : action
+        if(!timer || typeof timer==='string')return 'Give a duration, like “set a ten minute timer”.'
+        if(timers.length>=8)return 'Clear a timer first.'
+        start(timer.seconds,timer.label)
+        return 'Timer started for '+timer.label
+      }}/>
       {notice && <p role="status">{notice}</p>}
       {recipe.directions.length > 0 && <section className="panel cook-step">
         <p className="cook-step-number">Step {current + 1} of {recipe.directions.length}</p>

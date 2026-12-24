@@ -303,3 +303,8 @@ dialog::backdrop { background: #140b22bd; }
 [data-holiday] .sign-in .season-art {margin:calc(-1 * clamp(.8rem,3vw,1.4rem)) calc(-1 * clamp(.8rem,3vw,1.4rem)) .75rem}
 main:has(.welcome), main:has(.sign-in) {padding-top:.6rem}
 .toolbox p button {margin:.6rem 0;display:block}
+
+.hands-free { display:grid; gap:.35rem; margin-block:.6rem; overflow-wrap:anywhere }
+.hands-free small { line-height:1.4 }
+.hands-free [role=status]:empty { display:none }
+.import-panel input[type=file] { width:100%; min-width:0 }

@@ -1,3 +1,5 @@
+import { socialCaption } from './social'
+import { socialLink } from '../src/social'
 import type { D1Database } from '@cloudflare/workers-types'
 import { parse } from 'tldts'
 import { parseRecipePage } from '../src/web-recipe'
@@ -23,6 +25,7 @@ export function recipeSource(value: unknown) {
 }
 
 async function recipeHtml(url: string, ownOrigin: string) {
+  const social = socialLink(url)
   const signal = AbortSignal.timeout(10_000)
   for (let hop = 0; hop < 4; hop++) {
     if (new URL(url).origin === ownOrigin) throw new HttpError(400, 'Choose a recipe website outside Abby’s Recipes.')
@@ -34,6 +37,8 @@ async function recipeHtml(url: string, ownOrigin: string) {
       await response.body?.cancel()
       if (!next) break
       url = recipeSource(new URL(next, url).href)
+      if(social && !socialLink(url)) break
+      if(social) url=socialLink(url)
       continue
     }
     if (!response.ok || !response.body || !/^(?:text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get('Content-Type') ?? '')) {
@@ -64,18 +69,23 @@ async function recipeHtml(url: string, ownOrigin: string) {
 
 export async function importWebsite(request: Request, db: D1Database) {
   const body = await readJson(request, 4500)
-  const url = recipeSource(body.url)
+  const url = recipeSource(typeof body.url==='string' && socialLink(body.url) || body.url)
   if (!url) throw new HttpError(400, 'Paste a recipe link.')
   await rateLimit(db, 'recipe-website-import', 30, 60_000)
   let result: { html: string; url: string }
   try { result = await recipeHtml(url, new URL(request.url).origin) }
   catch (error) {
-    if (error instanceof HttpError) throw error
-    throw new HttpError(422, 'This recipe website did not respond. Paste the recipe text instead.')
+    if(socialLink(url) && new URL(url).hostname.endsWith('tiktok.com') && url.includes('/video/')){
+      result={url,html:''}
+    }else{
+      if (error instanceof HttpError) throw error
+      throw new HttpError(422, 'This recipe website did not respond. Paste the recipe text instead.')
+    }
   }
   const recipe = parseRecipePage(result.html)
-  if (!recipe) throw new HttpError(422, 'No structured recipe was found. Paste the recipe text or scan a screenshot.')
+  const caption = !recipe && socialLink(result.url) ? await socialCaption(result.html,result.url) : undefined
+  if (!recipe && !caption) throw new HttpError(422, 'No structured recipe was found. Paste the recipe text or scan a screenshot.')
   const duplicate = await db.prepare(`SELECT id FROM recipes WHERE source_url IN (?, ?) ORDER BY created_at LIMIT 1`)
     .bind(url, result.url).first<string>('id')
-  return json({ recipe, sourceUrl: result.url, duplicate })
+  return json({ recipe, caption, sourceUrl: result.url, duplicate })
 }
