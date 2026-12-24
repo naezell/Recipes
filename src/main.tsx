@@ -1,4 +1,5 @@
-import { ThemePicker } from './theme'
+import { Trash } from './gift'
+import { ThemePicker, ThemeIcon } from './theme'
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, message } from './api'
@@ -58,7 +59,7 @@ function OwnerApp() {
   }
   return <>
     <header className="masthead no-print"><div className="wrap">
-      <a className="brand" href="/" aria-label="Abby’s Recipes cookbook"><span aria-hidden="true" className="brand-icon">✦</span>Abby’s Recipes</a>
+      <a className="brand" href="/" aria-label="Abby’s Recipes cookbook"><span aria-hidden="true" className="brand-icon"><ThemeIcon /></span>Abby’s Recipes</a>
       <ThemePicker />
       {data?.signedIn && <nav aria-label="Cookbook"><a className="button quiet" href="/collections">Collections</a><a className="button quiet" href="/plan">Plan &amp; shop</a><a className="button quiet" href="/reports">Reports</a><button type="button" className="quiet" disabled={busy} onClick={logout}>Sign out</button></nav>}
     </div></header>
@@ -68,7 +69,7 @@ function OwnerApp() {
       {data && !data.signedIn && <SignIn />}
       {data?.signedIn && <>
         {pathname !== '/' && <a className="back no-print" href="/">← My cookbook</a>}
-        {pathname === '/' ? <Cookbook /> : pathname === '/new' ? <EditorPage /> : recipe?.[2] ? <EditorPage id={recipe[1]} />
+        {pathname === '/' ? <Cookbook /> : pathname === '/trash' ? <Trash /> : pathname === '/new' ? <EditorPage /> : recipe?.[2] ? <EditorPage id={recipe[1]} />
           : recipe ? <Detail id={recipe[1]} revision={revision} /> : pathname === '/reports' ? <ReportInbox /> : pathname === '/plan' ? <PlanPage />
             : pathname === '/collections' ? <CollectionsPage />
             : collection?.[2] ? <BookPrint id={collection[1]} /> : collection ? <CollectionPage id={collection[1]} />

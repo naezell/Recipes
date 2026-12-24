@@ -1,3 +1,5 @@
+import { Gift, Recent } from './gift'
+import { ThemeIcon } from './theme'
 import { useState } from 'react'
 import { api, message } from './api'
 import type { CollectionSummary } from './household'
@@ -69,6 +71,7 @@ export function Cookbook() {
       <div className="season-art" aria-hidden="true" />
       <img className="cover-photo" src="/cookbook-cover.webp" alt="" width={864} height={576} fetchPriority="high" />
     </header>
+    {data && <Recent recipes={data} />}
     <div className="filters">
       <label>Search<input type="search" placeholder="Title, ingredient, or tag" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>
@@ -94,7 +97,7 @@ export function Cookbook() {
     <ul className="cards">
       {matches?.map(recipe => <li className="panel card" key={recipe.id}>
         <a href={`/recipes/${recipe.id}`}>
-          {recipe.dishPhotoId && <img className="recipe-card-photo" loading="lazy" src={`/api/cooking-log/${recipe.dishPhotoId}/photo`} alt="" />}
+          {recipe.coverCount ? <img className="recipe-card-photo" loading="lazy" src={`/api/recipes/${recipe.id}/covers/1`} alt="" /> : recipe.dishPhotoId && <img className="recipe-card-photo" loading="lazy" src={`/api/cooking-log/${recipe.dishPhotoId}/photo`} alt="" />}
           {recipe.category && <span className="card-category">{recipe.category}</span>}
           <strong>{recipe.title}</strong>
           {recipe.totalTime && <span>{recipe.totalTime}</span>}
@@ -115,6 +118,10 @@ export function Cookbook() {
         </li>)}
       </ul>}
     </section>
+    <div className="actions no-print"><a href="/trash">Recently Deleted</a><Gift /></div>
+    <details className="toolbox no-print"><summary>iPhone Home Screen icon</summary>
+      <ThemeIcon /><p>Choose a theme, then in Safari tap Share → Add to Home Screen. To refresh an older icon, add the new one first. iOS may keep an installed icon when the cookbook theme changes.</p>
+    </details>
     <FlagButton context={{ screen: 'Cookbook' }} />
   </>
 }

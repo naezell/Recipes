@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SharedRecipe } from './recipe'
-import { cookingStep, displayAmount, normalScale, parseScale, sameAmount, scaleLine, scaleYield, type Amount } from './quantities'
+import { scaleText, cookingStep, displayAmount, normalScale, parseScale, sameAmount, scaleLine, scaleYield, type Amount } from './quantities'
 import { Modal } from './ui'
 
 const presets = [
@@ -104,9 +104,13 @@ export function CookMode({ recipe, scale, storageKey, close, onMade }: {
   const timeOptions = durations(recipe.directions[current] ?? '')
   useEffect(() => {
     if (storageKey) {
-      try { sessionStorage.setItem(storageKey, JSON.stringify(progress)) } catch { /* storage is optional */ }
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(progress))
+        const [,id,rev] = storageKey.split(':')
+        sessionStorage.setItem('last-cook', JSON.stringify({id,revision:Number(rev),scale:scaleText(scale)}))
+      } catch { /* storage is optional */ }
     }
-  }, [storageKey, progress])
+  }, [storageKey, progress, scale])
   useEffect(() => {
     if (!timers.length) return
     const tick = () => {

@@ -75,7 +75,7 @@ test('owner upgrades, pinned collections, source-card access, and idempotent bac
   const photo = 'data:image/jpeg;base64,/9j//9k='
   const recipe = { ...imported.recipe, notes: 'Family-only note' }
   const make = async fields => good(await call('/recipes', 'POST', {
-    creationKey: crypto.randomUUID(), recipe: fields, sourceUrl: imported.sourceUrl, photos: [photo],
+    creationKey: crypto.randomUUID(), recipe: fields, sourceUrl: imported.sourceUrl, photos: [photo], covers: [photo],
   }), 201)
   const { id } = await make(recipe)
   assert.equal((await good(await call('/import-website', 'POST', { url: imported.sourceUrl }))).duplicate, id)
@@ -147,9 +147,10 @@ test('owner upgrades, pinned collections, source-card access, and idempotent bac
   assert.equal(backup.versions[0].recipe.notes, recipe.notes)
   const restoredId = crypto.randomUUID()
   const restorePath = `/backup/recipes/${restoredId}`
-  const copy = { record: { ...backup, id: restoredId }, photos: [photo] }
+  const copy = { record: { ...backup, id: restoredId }, photos: [photo], covers: [photo] }
   assert.equal((await good(await call(restorePath, 'POST', copy), 201)).restored, true)
   assert.equal((await good(await call(restorePath, 'POST', copy))).restored, false)
   assert.equal((await good(await call(`/recipes/${restoredId}`))).title, edited.title)
   assert.equal((await call(`/recipes/${restoredId}/photos/1`)).status, 200)
+  assert.equal((await call(`/recipes/${restoredId}/covers/1`)).status, 200)
 })

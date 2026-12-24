@@ -1,3 +1,4 @@
+import { recentlyDeleted } from './recovery'
 import { pantryApi } from './pantry'
 import { weekApi } from './week'
 import type { D1Database } from '@cloudflare/workers-types'
@@ -43,6 +44,13 @@ async function route(request: Request, env: Env) {
   if (guestPhoto && method === 'GET') return sharedCollectionPhoto(request, db, Number(guestPhoto[1]), Number(guestPhoto[2]))
 
   if (!await isOwner(request, db, env.COOKBOOK_KEY)) throw new HttpError(401, 'Sign in to open your cookbook.')
+  if (pathname === '/api/dedication' && method === 'GET') return json({
+    message: 'For all the meals you’ve made, the traditions you’ve created, and the memories our family has shared around the table.\n\nI wanted to give you something that could help preserve them for years to come.\n\nA cookbook of your own, made especially for you.',
+    signature: 'Love, Nate',
+  })
+  if (pathname === '/api/trash' && method === 'GET') return recentlyDeleted(db)
+  const deleted = pathname.match(/^\/api\/trash\/([a-f0-9-]{36})$/)
+  if (deleted && (method === 'POST' || method === 'DELETE')) return recentlyDeleted(db,deleted[1],method === 'POST')
   if (pathname === '/api/import-website' && method === 'POST') return importWebsite(request, db)
   if (pathname === '/api/import-settings' && method === 'GET') return json({ handwriting: Boolean(env.AI) })
   if (pathname === '/api/handwriting' && method === 'POST') return readHandwriting(request, db, env.AI)
@@ -80,6 +88,8 @@ async function route(request: Request, env: Env) {
   const recipe = pathname.match(/^\/api\/recipes\/([a-f0-9-]{36})(?:\/(.*))?$/)
   if (recipe) {
     const [, id, action] = recipe
+    const cover = action?.match(/^covers\/([1-4])$/)
+    if (cover && method === 'GET') return sourcePhoto(db, id, Number(cover[1]), true)
     if (action === undefined && method === 'DELETE') return deleteRecipe(request, db, id)
     if (!action && method === 'GET') {
       const revision = url.searchParams.get('revision')

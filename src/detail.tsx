@@ -1,3 +1,4 @@
+import { useVisit } from './gift'
 import { useRef, useState } from 'react'
 import { api, message } from './api'
 import { CookMode, ScaleControl, scaledRecipe } from './cook-mode'
@@ -19,12 +20,13 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
   const [deleteError, setDeleteError] = useState('')
   const [sharing, setSharing] = useState(false)
   const [scale, setScale] = useState(() => parseScale(new URLSearchParams(location.search).get('scale') ?? '') ?? normalScale)
-  const [cooking, setCooking] = useState(false)
+  const [cooking, setCooking] = useState(new URLSearchParams(location.search).get('cook') === '1')
   const [groceries, setGroceries] = useState(false)
   const [made, setMade] = useState(false)
   const [logged, setLogged] = useState(false)
   const sourceDetails = useRef<HTMLDetailsElement>(null)
   const log = useData<CookingEntry[]>(`${path}/cooked`)
+  useVisit(id, !!data)
   if (error) return <ErrorText>{error}</ErrorText>
   if (!data) return <p role="status">Opening recipe…</p>
   const current = data
@@ -51,7 +53,10 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
     finally { setBusy(false) }
   }
   return <>
-    {dish && <img className="recipe-hero no-print" src={`/api/cooking-log/${dish.id}/photo`} alt={`${dish.title} as cooked`} />}
+    {data.coverCount ? <img className="recipe-hero no-print" src={`/api${path}/covers/1`} alt={data.title} /> : dish && <img className="recipe-hero no-print" src={`/api/cooking-log/${dish.id}/photo`} alt={`${dish.title} as cooked`} />}
+    {(data.coverCount ?? 0)>1 && <details className="no-print"><summary>Dish photos ({data.coverCount})</summary>
+      <div className="gallery">{Array.from({length:data.coverCount!},(_,i)=><a key={i} href={`/api${path}/covers/${i+1}`} target="_blank" rel="noreferrer"><img alt={'Dish photo '+(i+1)} src={`/api${path}/covers/${i+1}`} /></a>)}</div>
+    </details>}
     <RecipeContent recipe={scaledRecipe(data, scale)}
       controls={<div className="recipe-controls no-print">
         <div className="actions version-bar" aria-label="Recipe versions">
@@ -84,16 +89,16 @@ export function Detail({ id, revision }: { id: string; revision: string | null }
         onClick={event => { event.currentTarget.focus(); setDeleteError(''); setDeleting(true) }}>Delete recipe</button>}
     </div>
     {deleting && <Modal title="Delete recipe?" close={() => setDeleting(false)}>
-      <p>This permanently deletes <strong>{data.title}</strong> from the family cookbook, including the original, all versions, photos, notes and cooking history.</p>
+      <p>Move <strong>{data.title}</strong> to Recently Deleted, including the original, all versions, photos, notes and cooking history.</p>
       <p>It also removes the recipe from meal plans and collections. Guest links to this recipe will stop working. Copies already sent will stay with recipients.</p>
-      <p><strong>This can’t be undone.</strong></p>
+      <p><strong>You can restore it for 30 days.</strong></p>
       <ErrorText>{deleteError}</ErrorText>
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => setDeleting(false)}>Cancel</button>
-        <button type="button" className="delete-recipe" disabled={busy} onClick={removeRecipe}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
+        <button type="button" className="delete-recipe" disabled={busy} onClick={removeRecipe}>{busy ? 'Deleting…' : 'Move to Recently Deleted'}</button>
       </div>
     </Modal>}
-    {cooking && <CookMode recipe={data} scale={scale} storageKey={`cook:${id}:${data.revision}`} close={() => setCooking(false)} onMade={() => { setCooking(false); setMade(true) }} />}
+    {cooking && <CookMode recipe={data} scale={scale} storageKey={`cook:${id}:${data.revision}`} close={() => setCooking(false)} onMade={() => { try { sessionStorage.removeItem('last-cook') } catch {} setCooking(false); setMade(true) }} />}
     {groceries && <GroceryPicker lines={scaledRecipe(data, scale).ingredients} close={() => setGroceries(false)} />}
     {made && <MadeIt recipe={data} scale={scaleText(scale)} close={() => setMade(false)} onSaved={entries => { log.setData(entries); setLogged(true) }} />}
     {sharing && <ShareDialog recipe={data} close={() => setSharing(false)} />}

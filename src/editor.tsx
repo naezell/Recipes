@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { readDraft, writeDraft } from './drafts'
+import { useState, useEffect, useRef, type FormEvent } from 'react'
 import { api, ApiError, message } from './api'
 import { preparePhoto } from './photos'
 import { blankRecipe, FIELD_LIMITS, type RecipeDetail, type RecipeFields } from './recipe'
@@ -29,7 +30,7 @@ function ExistingEditor({ id }: { id: string }) {
 function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; pages?: string[]; onSaved?: (id: string) => void }) {
   const [draft, setDraft] = useState(() => toDraft(initial ?? blankRecipe))
   const [base, setBase] = useState(initial?.revision)
-  const [creationKey] = useState(() => crypto.randomUUID())
+  const [creationKey,setCreationKey] = useState(() => crypto.randomUUID())
   const [conflict, setConflict] = useState<RecipeDetail>()
   const [busy, setBusy] = useState(false)
   const [importBusy, setImportBusy] = useState(false)
@@ -40,14 +41,68 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
   const startWithScan = pages.length > 0 || new URLSearchParams(location.search).get('scan') === '1'
   const recipeUrl = initial ? `/recipes/${initial.id}` : '/'
 
+  const [covers,setCovers] = useState<string[]>()
+  const [working,setWorking] = useState(false)
+  const [draftStatus,setDraftStatus] = useState('')
+  const draftKey = initial?.id ?? (onSaved ? 'batch' : 'new')
+  const dirty = useRef(pages.length > 0)
+  const [ready,setReady] = useState(false)
+  const snapshot={draft,base,creationKey,source,reviewNeeded,covers}
+  const [pending,setPending]=useState<typeof snapshot>()
+  useEffect(()=>{
+    let active=true
+    readDraft<typeof snapshot>(draftKey).then(value=>{
+      if(active && value) setPending(value)
+    }).catch(()=>setDraftStatus('Draft storage is unavailable on this device.')).finally(()=>{if(active)setReady(true)})
+    return ()=>{active=false}
+  },[draftKey])
+  useEffect(()=>{
+    if (!ready || pending || !dirty.current) return
+    const timer=setTimeout(()=>{if(!dirty.current)return; void writeDraft(draftKey,{draft,base,creationKey,source,reviewNeeded,covers})
+      .then(()=>setDraftStatus('Draft saved on this device.')).catch(()=>setDraftStatus('Draft could not be saved. Keep this page open.'))},180)
+    function flush() { if(dirty.current) void writeDraft(draftKey,{draft,base,creationKey,source,reviewNeeded,covers}).catch(()=>{}) }
+    window.addEventListener('pagehide',flush)
+    document.addEventListener('visibilitychange',flush)
+    return ()=>{clearTimeout(timer);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',flush)}
+  },[ready,pending,draft,base,creationKey,source,reviewNeeded,covers,draftKey])
+  async function clearDraft(){
+    dirty.current=false
+    try { await writeDraft(draftKey) } catch { /* browser storage unavailable */ }
+  }
+  async function loadCovers(){
+    if(covers) return covers
+    return Promise.all(Array.from({length:initial?.coverCount ?? 0},async (_,i)=>{
+      const res=await fetch('/api'+recipeUrl+'/covers/'+(i+1),{cache:'no-store'})
+      if(!res.ok) throw new Error('Could not load a dish photo. Retry before changing photos.')
+      const blob=await res.blob()
+      return new Promise<string>((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(String(reader.result))
+        reader.onerror=()=>reject(reader.error)
+        reader.readAsDataURL(blob)
+      })
+    }))
+  }
+  async function photos(update:(list:string[])=>Promise<string[]>){
+    setError(''); setWorking(true)
+    try {
+      const result=await update(await loadCovers())
+      if(result.length>4) throw new Error('Choose up to four dish photos.')
+      dirty.current=true
+      setCovers(result)
+    } catch(e){setError(message(e))}
+    finally{setWorking(false)}
+  }
+  const visible=covers ?? Array.from({length:initial?.coverCount ?? 0},(_,i)=>'/api'+recipeUrl+'/covers/'+(i+1))
   function change(field: keyof EditFields, value: string) {
     setReviewed(false)
+    dirty.current=true
     setDraft(current => ({ ...current, [field]: value }))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || importBusy || conflict || (reviewNeeded && !reviewed)) return
+    if (working || busy || importBusy || conflict || (reviewNeeded && !reviewed)) return
     setBusy(true)
     setError('')
     const recipe: RecipeFields = {
@@ -55,10 +110,12 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
     }
     try {
       if (initial) {
-        await api(`/recipes/${initial.id}/versions`, 'POST', { recipe, baseRevision: base })
+        await api(`/recipes/${initial.id}/versions`, 'POST', { recipe, baseRevision: base, covers })
+        await clearDraft()
         location.assign(recipeUrl)
       } else {
-        const result = await api<{ id: string }>('/recipes', 'POST', { creationKey, recipe, ...source })
+        const result = await api<{ id: string }>('/recipes', 'POST', { creationKey, recipe, ...source, covers })
+        await clearDraft()
         if (onSaved) onSaved(result.id)
         else location.assign(`/recipes/${result.id}`)
       }
@@ -71,10 +128,42 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
     } finally { setBusy(false) }
   }
 
+  if(!ready) return <p>Opening editor…</p>
+  if(pending) return <section className="panel">
+    <h2>Resume your draft?</h2><p>{pending.draft.title || 'Untitled recipe'} · Saved on this device</p>
+    <div className="actions">
+      <button onClick={()=>{
+        dirty.current=true
+        setDraft(pending.draft);setBase(pending.base);setCreationKey(pending.creationKey)
+        setCovers(pending.covers);setSource(pending.source);setReviewNeeded(pending.reviewNeeded);setPending(undefined)
+      }}>Resume draft</button>
+      <button className="quiet" onClick={async()=>{if(confirm('Discard this unfinished recipe?')){await clearDraft();setPending(undefined)}}}>Discard draft</button>
+    </div>
+  </section>
   return <>
     <h1>{initial ? 'Edit recipe' : 'Add recipe'}</h1>
-    <form className="editor" onSubmit={submit}>
-      {!initial && <ImportPanel value={source} locked={busy} onChange={setSource} onBusy={setImportBusy} startWithScan={startWithScan}
+    {draftStatus && <small>{draftStatus}</small>}
+    <form className="editor" onSubmit={submit} onChange={()=>{dirty.current=true}}>
+      <details className="panel" open={visible.length>0 || undefined}>
+        <summary>Dish photos · {visible.length}/4</summary>
+        <p>The first photo is your cover. Original recipe cards stay separate.</p>
+        <div className="gallery">{visible.map((src,i)=><div key={i}>
+          <img src={src} alt={'Dish '+(i+1)}/>
+          {i===0 ? <strong>Cover</strong> : <button type="button" disabled={busy||working} onClick={()=>photos(async list=>[list[i],...list.filter((_,n)=>n!==i)])}>Make cover</button>}
+          <button type="button" className="quiet" disabled={busy||working} onClick={()=>photos(async list=>list.filter((_,n)=>n!==i))}>Remove photo</button>
+        </div>)}</div>
+        <label>Add dish photos<input type="file" accept="image/*" multiple disabled={busy||working||visible.length>=4} onChange={e=>{
+          const files=Array.from(e.target.files??[])
+          e.target.value=''
+          if(files.length) void photos(async list=>{
+            if(list.length+files.length>4) throw new Error('Choose up to four dish photos.')
+            const result=[...list]
+            for(const file of files)result.push(await preparePhoto(file))
+            return result
+          })
+        }}/></label>
+      </details>
+      {!initial && <ImportPanel value={source} locked={busy} onChange={value=>{dirty.current=true;setSource(value)}} onBusy={setImportBusy} startWithScan={startWithScan}
         onReview={needed => { setReviewNeeded(needed); setReviewed(false) }}
         apply={recipe => setDraft(current => ({
           ...current, title: recipe.title || current.title, ingredients: recipe.ingredients.length ? recipe.ingredients.join('\n') : current.ingredients,
@@ -101,13 +190,15 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
       </section>}
       {reviewNeeded && <label className="check"><input type="checkbox" required checked={reviewed}
         onChange={event => setReviewed(event.target.checked)} />I checked the quantities, fractions, units, and steps.</label>}
-      <div className="actions"><button disabled={busy || importBusy || !!conflict}>{busy ? 'Saving…' : 'Save recipe'}</button><a className="button quiet" href={recipeUrl}>Cancel</a></div>
+      <div className="actions"><button disabled={working || busy || importBusy || !!conflict}>{busy ? 'Saving…' : 'Save recipe'}</button><a className="button quiet" href={recipeUrl} onClick={async e=>{e.preventDefault();if(!dirty.current||confirm('Discard this recipe draft?')){await clearDraft();location.assign(recipeUrl)}}}>Cancel</a></div>
     </form>
     <FlagButton context={initial ? { screen: 'Edit recipe', recipeId: initial.id, revision: base } : { screen: startWithScan ? 'Scan' : 'Add recipe' }} />
   </>
 }
 
 function BatchEditor() {
+  const [interrupted,setInterrupted] = useState<boolean>()
+  useEffect(()=>{readDraft('batch').then(saved=>setInterrupted(!!saved)).catch(()=>setInterrupted(false))},[])
   const [files, setFiles] = useState<File[]>([])
   const [perRecipe, setPerRecipe] = useState(1)
   const [cursor, setCursor] = useState(0)
@@ -138,6 +229,12 @@ function BatchEditor() {
     ;[next[index], next[index + offset]] = [next[index + offset], next[index]]
     setFiles(next)
   }
+  if(interrupted===undefined) return <p>Checking for a draft…</p>
+  if(interrupted) return <>
+    <p>Only the recipe being reviewed is saved. Choose any remaining photos again after restoring it.</p>
+    <Editor onSaved={id=>location.assign('/recipes/'+id)} />
+    <button className="quiet" onClick={async()=>{if(confirm('Discard the unfinished batch recipe?')){await writeDraft('batch');setInterrupted(false)}}}>Start a new stack</button>
+  </>
   if (finished) return <>
     <h1>Batch complete</h1><p role="status">Saved {saved.length} recipes from this batch.</p>
     <a className="button" href="/">Open my cookbook</a>
@@ -147,7 +244,10 @@ function BatchEditor() {
     <div className="panel actions">
       <strong>Recipe {Math.floor(cursor / perRecipe) + 1} of {Math.ceil(files.length / perRecipe)}</strong>
       <button type="button" className="quiet" onClick={() => {
-        if (confirm('Skip this recipe and move to the next group of photos?')) void open(cursor + perRecipe)
+        if (confirm('Skip this recipe and move to the next group of photos?')) {
+          setPages(undefined)
+          void writeDraft('batch').catch(()=>{}).then(()=>open(cursor+perRecipe))
+        }
       }}>Skip recipe</button>
     </div>
     <ErrorText>{error}</ErrorText>

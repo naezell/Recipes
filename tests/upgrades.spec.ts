@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 async function signIn(page: Page) {
   await page.goto('/')
   await page.getByLabel('Cookbook passphrase').fill('synthetic-test-cookbook-key-ample-length')
+  await page.evaluate(()=>localStorage.setItem('christmas-note-2026','1'))
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'My cookbook' })).toBeVisible()
 }
