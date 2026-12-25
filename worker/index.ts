@@ -47,7 +47,7 @@ async function route(request: Request, env: Env) {
 
   if (!await isOwner(request, db, env.COOKBOOK_KEY)) throw new HttpError(401, 'Sign in to open your cookbook.')
   if (pathname === '/api/dedication' && method === 'GET') return json({
-    message: 'For all the meals you’ve made, the traditions you’ve created, and the memories our family has shared around the table.\n\nI wanted to give you something that could help preserve them for years to come.\n\nA cookbook of your own, made especially for you.',
+    message: 'A little while ago, you mentioned how frustrating it was to share recipes from the app you were using.\n\nYou probably didn’t think much about it at the time, but it gave me an idea.\n\nWhat if I could build you one of your own?\n\nSomething designed just for you, where you could keep your favorite recipes, make them your own, and easily share them with the people you love.\n\nSo, that’s what I did.\n\nAnd the best part is, you’re married to the developer. So if there’s anything you want changed, added, or fixed, you have lifetime customer support. 😊\n\nI hope this makes something you already enjoy a little easier and a little more fun.\n\nI love you, and I hope you enjoy your very own cookbook.\n\nMerry Christmas, babe.',
     signature: 'Love, Nate',
   })
   if (pathname === '/api/trash' && method === 'GET') return recentlyDeleted(db)
