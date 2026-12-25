@@ -308,3 +308,8 @@ main:has(.welcome), main:has(.sign-in) {padding-top:.6rem}
 .hands-free small { line-height:1.4 }
 .hands-free [role=status]:empty { display:none }
 .import-panel input[type=file] { width:100%; min-width:0 }
+
+.recipe-inbox { max-width: 42rem; margin: auto; overflow-wrap: anywhere; }
+.recipe-inbox .panel { margin-block: 1rem; }
+.recipe-inbox li { margin-bottom: .8rem; }
+.recipe-inbox code { display: block; margin-bottom: .8rem; }

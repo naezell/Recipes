@@ -18,8 +18,9 @@ const toDraft = (recipe: RecipeFields): EditFields => ({
 })
 const lines = (value: string, separator: string) => value.split(separator).map(line => line.trim()).filter(Boolean)
 
-export function EditorPage({ id }: { id?: string }) {
-  return id ? <ExistingEditor id={id} /> : new URLSearchParams(location.search).get('batch') === '1' ? <BatchEditor /> : <Editor />
+type InboxLink = {id:string;url:string}
+export function EditorPage({ id, inbox }: { id?: string; inbox?:InboxLink }) {
+  return inbox ? <Editor inbox={inbox}/> : id ? <ExistingEditor id={id} /> : new URLSearchParams(location.search).get('batch') === '1' ? <BatchEditor /> : <Editor />
 }
 function ExistingEditor({ id }: { id: string }) {
   const { data, error } = useData<RecipeDetail>(`/recipes/${id}`)
@@ -27,10 +28,10 @@ function ExistingEditor({ id }: { id: string }) {
   return data ? <Editor initial={data} /> : <p role="status">Opening recipe…</p>
 }
 
-function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; pages?: string[]; onSaved?: (id: string) => void }) {
+function Editor({ initial, pages = [], onSaved, inbox }: { inbox?:InboxLink; initial?: RecipeDetail; pages?: string[]; onSaved?: (id: string) => void }) {
   const [draft, setDraft] = useState(() => toDraft(initial ?? blankRecipe))
   const [base, setBase] = useState(initial?.revision)
-  const [creationKey,setCreationKey] = useState(() => crypto.randomUUID())
+  const [creationKey,setCreationKey] = useState<string>(() => inbox?.id ?? crypto.randomUUID())
   const [conflict, setConflict] = useState<RecipeDetail>()
   const [busy, setBusy] = useState(false)
   const [importBusy, setImportBusy] = useState(false)
@@ -39,12 +40,13 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
   const [reviewNeeded, setReviewNeeded] = useState(pages.length > 0)
   const [reviewed, setReviewed] = useState(false)
   const startWithScan = pages.length > 0 || new URLSearchParams(location.search).get('scan') === '1'
-  const recipeUrl = initial ? `/recipes/${initial.id}` : '/'
+  const recipeUrl = initial ? `/recipes/${initial.id}` : inbox ? '/inbox' : '/'
 
   const [covers,setCovers] = useState<string[]>()
   const [working,setWorking] = useState(false)
   const [draftStatus,setDraftStatus] = useState('')
-  const draftKey = initial?.id ?? (onSaved ? 'batch' : 'new')
+  const draftKey = initial?.id ?? inbox?.id ?? (onSaved ? 'batch' : 'new')
+  const [resumed,setResumed]=useState(false)
   const dirty = useRef(pages.length > 0)
   const [ready,setReady] = useState(false)
   const snapshot={draft,base,creationKey,source,reviewNeeded,covers}
@@ -114,7 +116,7 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
         await clearDraft()
         location.assign(recipeUrl)
       } else {
-        const result = await api<{ id: string }>('/recipes', 'POST', { creationKey, recipe, ...source, covers })
+        const result = await api<{ id: string }>('/recipes', 'POST', { creationKey, recipe, ...source, sourceUrl: source.sourceUrl || inbox?.url, covers })
         await clearDraft()
         if (onSaved) onSaved(result.id)
         else location.assign(`/recipes/${result.id}`)
@@ -134,7 +136,7 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
     <div className="actions">
       <button onClick={()=>{
         dirty.current=true
-        setDraft(pending.draft);setBase(pending.base);setCreationKey(pending.creationKey)
+        setResumed(true);setDraft(pending.draft);setBase(pending.base);setCreationKey(pending.creationKey)
         setCovers(pending.covers);setSource(pending.source);setReviewNeeded(pending.reviewNeeded);setPending(undefined)
       }}>Resume draft</button>
       <button className="quiet" onClick={async()=>{if(confirm('Discard this unfinished recipe?')){await clearDraft();setPending(undefined)}}}>Discard draft</button>
@@ -163,7 +165,7 @@ function Editor({ initial, pages = [], onSaved }: { initial?: RecipeDetail; page
           })
         }}/></label>
       </details>
-      {!initial && <ImportPanel value={source} locked={busy} onChange={value=>{dirty.current=true;setSource(value)}} onBusy={setImportBusy} startWithScan={startWithScan}
+      {!initial && <ImportPanel incoming={resumed ? undefined : inbox?.url} value={source} locked={busy} onChange={value=>{dirty.current=true;setSource(value)}} onBusy={setImportBusy} startWithScan={startWithScan}
         onReview={needed => { setReviewNeeded(needed); setReviewed(false) }}
         apply={recipe => setDraft(current => ({
           ...current, title: recipe.title || current.title, ingredients: recipe.ingredients.length ? recipe.ingredients.join('\n') : current.ingredients,

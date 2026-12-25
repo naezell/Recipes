@@ -15,7 +15,7 @@ export async function access(request: Request, db: D1Database, key?: string) {
   if (!key || key.length < 24) throw new HttpError(503,'Sign-in is unavailable.')
   const {pathname,origin,hostname}=new URL(request.url)
   const route=pathname.slice('/api/access/'.length)
-  if (origin!=='https://recipe-box.vvgdg8b5dc.workers.dev' && !['127.0.0.1','localhost'].includes(hostname)) throw failed()
+  if (origin!=='https://joyencore.com' && origin!=='https://recipe-box.vvgdg8b5dc.workers.dev' && !['127.0.0.1','localhost'].includes(hostname)) throw failed()
   const now=Date.now()
   const scope=await digest('passkeys:'+key)
   const hash=await sessionHash(ownerToken(request) ?? '',key)

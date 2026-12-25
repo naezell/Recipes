@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS recipe_inbox (
+  id TEXT PRIMARY KEY,
+  url TEXT UNIQUE NOT NULL,
+  added INTEGER NOT NULL
+);

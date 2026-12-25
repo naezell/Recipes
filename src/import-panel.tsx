@@ -1,5 +1,5 @@
 import { captionText, socialLink } from './social'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { api, message } from './api'
 import { parseRecipeText } from './import-text'
 import { preparePhoto, rotatePhoto } from './photos'
@@ -12,7 +12,8 @@ export interface ImportDraft {
   sourceUrl?: string
 }
 
-export function ImportPanel({ value, onChange, apply, startWithScan, locked, onReview, onBusy }: {
+export function ImportPanel({ incoming, value, onChange, apply, startWithScan, locked, onReview, onBusy }: {
+  incoming?: string
   value: ImportDraft
   onChange: (value: ImportDraft) => void
   apply: (recipe: RecipeFields) => void
@@ -23,14 +24,21 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
 }) {
   const { photos, rawText } = value
   const { data: settings } = useData<{ handwriting: boolean }>('/import-settings')
-  const [mode, setMode] = useState<'scan' | 'paste' | 'manual' | 'website' | 'social' | 'pdf'>(startWithScan ? 'scan' : 'manual')
+  const [mode, setMode] = useState<'scan' | 'paste' | 'manual' | 'website' | 'social' | 'pdf'>(incoming ? (socialLink(incoming) ? 'social' : 'website') : startWithScan ? 'scan' : 'manual')
   const [progress, setProgress] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [file,setFile]=useState<File>()
   const [first,setFirst]=useState('1')
   const [count,setCount]=useState('1')
-  const [website, setWebsite] = useState('')
+  const [website, setWebsite] = useState(incoming ?? '')
+  const automatic=useRef(false)
+  useEffect(()=>{
+    if(incoming && !automatic.current){
+      automatic.current=true
+      void getWebsite(true)
+    }
+  },[incoming])
   const [duplicate, setDuplicate] = useState<string>()
   const [selected, setSelected] = useState(0)
   const parsed = parseRecipeText(rawText)
@@ -129,7 +137,7 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
     finally{setBusy(false)}
   }
 
-  async function getWebsite() {
+  async function getWebsite(auto=false) {
     const social= socialLink(website)
     if(mode==='social' && !social){setError('Paste an Instagram post, Reel or TikTok link.');return}
     setBusy(true)
@@ -141,9 +149,11 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
         ('/import-website', 'POST', { url: social || website })
       if(imported.caption){
         setMode('social')
+        const text=captionText(imported.caption)
         update({...value,rawText:imported.caption,sourceUrl:imported.sourceUrl})
+        if(auto) apply(parseRecipeText(text).recipe)
         setDuplicate(imported.duplicate ?? undefined)
-        setProgress('Check the caption for missing amounts or steps, then tap Fill recipe draft.')
+        setProgress(auto ? 'Draft started. Check the ingredients and directions against the caption below.' : 'Check the caption for missing amounts or steps, then tap Fill recipe draft.')
         return
       }
       if(!imported.recipe)throw Error('No recipe found.')
@@ -156,6 +166,16 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
         setMode('social')
         setError('Could not read a public caption. Paste the recipe below or use Scan photos for screenshots.')
       }else setError(message(error))
+      if(!incoming && website.trim()){
+        try {
+          const saved=await api<{duplicate?:string}>('/inbox','POST',{url:social||website})
+          if(saved.duplicate)setDuplicate(saved.duplicate)
+          else {
+            update({...value,sourceUrl:social||website})
+            setProgress('Link saved in Recipe Inbox. Retry later or add the recipe by hand.')
+          }
+        }catch{setProgress('Link was not saved. Keep the original link and try again.')}
+      }
     }
     finally { setBusy(false) }
   }
@@ -195,7 +215,7 @@ export function ImportPanel({ value, onChange, apply, startWithScan, locked, onR
         placeholder="https://" onKeyDown={event => {
           if (event.key === 'Enter') { event.preventDefault(); if (website.trim() && !disabled) void getWebsite() }
         }} onChange={event => setWebsite(event.target.value)} /></label>
-      <div className="actions"><button type="button" disabled={disabled || !website.trim()} onClick={getWebsite}>{mode==='social'?'Get caption':'Import recipe draft'}</button></div>
+      <div className="actions"><button type="button" disabled={disabled || !website.trim()} onClick={()=>void getWebsite()}>{mode==='social'?'Get caption':'Import recipe draft'}</button></div>
     </div>}
     {value.sourceUrl && <p>Source: <a href={value.sourceUrl} target="_blank" rel="noreferrer">Open original website</a></p>}
     {duplicate && <p role="status">A recipe from this website link is already saved. <a href={`/recipes/${duplicate}`} target="_blank" rel="noreferrer">Review saved recipe</a>.</p>}
