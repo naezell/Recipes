@@ -65,6 +65,7 @@ export function Cookbook() {
         <h1>My cookbook</h1>
         <div className="actions">
           <a className="button" href="/new">Add recipe</a>
+          <a className="button secondary" href="/inbox">Recipe Inbox</a>
           <a className="button secondary" href="/new?scan=1">Scan</a>
           <a className="button quiet" href="/new?batch=1">Scan a stack</a>
         </div>

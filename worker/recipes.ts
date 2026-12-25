@@ -111,6 +111,7 @@ export async function cookbook(request: Request, db: D1Database) {
     ...photos.map((photo, index) => db.prepare(
       'INSERT INTO source_photos (recipe_id, page, image) SELECT id, ?, ? FROM recipes WHERE id = ?',
     ).bind(index + 1, photo, id)),
+    db.prepare('DELETE FROM recipe_inbox WHERE (id=? OR url=?) AND EXISTS (SELECT 1 FROM recipes WHERE id=?)').bind(key,source,id),
     db.prepare('SELECT id FROM recipes WHERE creation_key = ?').bind(key),
   ])
   return json({ id: result.at(-1)!.results[0].id }, result[0].meta.changes ? 201 : 200)

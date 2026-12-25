@@ -1,3 +1,4 @@
+import { inbox } from './inbox'
 import { access } from './access'
 import { recentlyDeleted } from './recovery'
 import { pantryApi } from './pantry'
@@ -46,6 +47,8 @@ async function route(request: Request, env: Env) {
   if (guestPhoto && method === 'GET') return sharedCollectionPhoto(request, db, Number(guestPhoto[1]), Number(guestPhoto[2]))
 
   if (!await isOwner(request, db, env.COOKBOOK_KEY)) throw new HttpError(401, 'Sign in to open your cookbook.')
+  const inboxRoute = pathname.match(/^\/api\/inbox(?:\/([a-f0-9-]{36}))?$/)
+  if (inboxRoute) return inbox(request, db, inboxRoute[1])
   if (pathname === '/api/dedication' && method === 'GET') return json({
     message: 'Remember when you said sharing recipes was a pain?\n\nWell, I got a little carried away and built you an app.\n\nI love you, and I’m still taking requests.\n\nMerry Christmas, babe.',
     signature: 'Love, Nate',
