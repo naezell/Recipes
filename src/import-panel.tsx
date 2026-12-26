@@ -1,3 +1,4 @@
+import { parseReciMe, recimeLink } from './recime'
 import { captionText, socialLink } from './social'
 import { useEffect, useState, useRef } from 'react'
 import { api, message } from './api'
@@ -24,7 +25,7 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
 }) {
   const { photos, rawText } = value
   const { data: settings } = useData<{ handwriting: boolean }>('/import-settings')
-  const [mode, setMode] = useState<'scan' | 'paste' | 'manual' | 'website' | 'social' | 'pdf'>(incoming ? (socialLink(incoming) ? 'social' : 'website') : startWithScan ? 'scan' : 'manual')
+  const [mode, setMode] = useState<'scan' | 'paste' | 'manual' | 'website' | 'social' | 'pdf' | 'recime'>(incoming ? (recimeLink(incoming) ? 'recime' : socialLink(incoming) ? 'social' : 'website') : startWithScan ? 'scan' : 'manual')
   const [progress, setProgress] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -41,7 +42,8 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
   },[incoming])
   const [duplicate, setDuplicate] = useState<string>()
   const [selected, setSelected] = useState(0)
-  const parsed = parseRecipeText(rawText)
+  const recime = mode === 'recime'
+  const parsed = recime ? parseReciMe(rawText) : parseRecipeText(rawText)
   const disabled = locked || busy
   useEffect(() => { onBusy(busy); return () => onBusy(false) }, [busy, onBusy])
 
@@ -123,13 +125,14 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
     } finally { setBusy(false) }
   }
 
-  async function pdf(){
-    if(!file || disabled)return
+  async function pdf(exportFile?: File){
+    const input = exportFile ?? file
+    if(!input || disabled)return
     if((photos.length || rawText || value.sourceUrl) && !confirm('Replace the current import source with these PDF pages?'))return
     setBusy(true);setError('');setProgress('Opening PDF…')
     try{
       const {readPdf}=await import('./pdf-import')
-      const result=await readPdf(file,Number(first),Number(count),setProgress)
+      const result=await readPdf(input, exportFile ? 1 : Number(first), exportFile ? 'all' : Number(count), setProgress)
       setSelected(0);setDuplicate(undefined)
       update({photos:result.photos,rawText:result.rawText})
       setProgress(result.warning || (result.rawText?'Review the text below, then tap Fill recipe draft.':'No text found. Try Scan photos or enter the recipe manually.'))
@@ -138,7 +141,12 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
   }
 
   async function getWebsite(auto=false) {
-    const social= socialLink(website)
+    const link = recimeLink(website)
+    if (recime && !link) {
+      setError('Paste a ReciMe link starting with https:// or choose the exported PDF.')
+      return
+    }
+    const social = link ? '' : socialLink(website)
     if(mode==='social' && !social){setError('Paste an Instagram post, Reel or TikTok link.');return}
     setBusy(true)
     setError('')
@@ -146,7 +154,7 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
     setDuplicate(undefined)
     try {
       const imported = await api<{ recipe?: RecipeFields; caption?:string; sourceUrl: string; duplicate: string | null }>
-        ('/import-website', 'POST', { url: social || website })
+        ('/import-website', 'POST', { url: link || social || website })
       if(imported.caption){
         setMode('social')
         const text=captionText(imported.caption)
@@ -162,6 +170,11 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
       setDuplicate(imported.duplicate ?? undefined)
       setProgress('Website recipe added to the draft. Review it before saving.')
     } catch (error) {
+      if (link) {
+        setMode('recime')
+        setError(message(error) + ' Try exporting the recipe as a PDF from ReciMe instead.')
+        return
+      }
       if(social){
         setMode('social')
         setError('Could not read a public caption. Paste the recipe below or use Scan photos for screenshots.')
@@ -185,8 +198,8 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
       <button type="button" className="secondary" disabled={disabled} aria-pressed={mode === 'scan'} onClick={() => setMode('scan')}>Scan photos</button>
       <button type="button" className="secondary" disabled={disabled} aria-pressed={mode === 'paste'} onClick={() => setMode('paste')}>Paste text</button>
       <button type="button" className="secondary" disabled={disabled} aria-pressed={mode === 'website'} onClick={() => setMode('website')}>Import website</button>
-      {(['social','pdf'] as const).map(key=><button key={key} type="button" className="secondary" disabled={disabled} aria-pressed={mode===key}
-        onClick={()=>{setMode(key);setError('');setProgress('')}}>{key==='pdf'?'Import PDF':'Instagram & TikTok'}</button>)}
+      {(['social','pdf','recime'] as const).map(key=><button key={key} type="button" className="secondary" disabled={disabled} aria-pressed={mode===key}
+        onClick={()=>{setMode(key);setError('');setProgress('')}}>{key==='recime'?'ReciMe':key==='pdf'?'Import PDF':'Instagram & TikTok'}</button>)}
       <button type="button" className="secondary" disabled={disabled} aria-pressed={mode === 'manual'} onClick={() => setMode('manual')}>Enter manually</button>
     </div>
     {mode === 'scan' && <div className="photo-inputs">
@@ -207,15 +220,25 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
         <label>Starting page<input inputMode="numeric" disabled={disabled} value={first} onChange={e=>setFirst(e.target.value)}/></label>
         <label>Page count<select value={count} disabled={disabled} onChange={e=>setCount(e.target.value)}>{[1,2,3,4].map(n=><option key={n}>{n}</option>)}</select></label>
       </div>
-      <button type="button" disabled={disabled||!file} onClick={pdf}>Read PDF pages</button>
+      <button type="button" disabled={disabled||!file} onClick={()=>void pdf()}>Read PDF pages</button>
     </div>}
-    {(mode === 'website'||mode==='social') && <div className="photo-inputs">
+    {recime && <div className="photo-inputs">
+      <p>In ReciMe, open one recipe, tap Share, then Export as PDF and Save to Files. Choose it here to read all pages (up to four) on this device.</p>
+      <label>Choose ReciMe PDF<input type="file" accept=".pdf,application/pdf" disabled={disabled}
+        onChange={event => {
+          const selectedFile = event.target.files?.[0]
+          event.target.value = ''
+          if (selectedFile) void pdf(selectedFile)
+        }} /></label>
+      <p>Or paste the recipe text below and tap Fill recipe draft. You can also try Share via URL for public recipes.</p>
+    </div>}
+    {(mode === 'website'||mode==='social'||recime) && <div className="photo-inputs">
       {mode==='social' && <p>Copy a public post link or paste the caption below. For a recipe shown only in the video, use Scan photos with screenshots.</p>}
-      <label>{mode==='social'?'Instagram or TikTok link':'Recipe website URL'}<input type="text" inputMode="url" value={website} maxLength={1500} disabled={disabled}
+      <label>{recime?'ReciMe share link':mode==='social'?'Instagram or TikTok link':'Recipe website URL'}<input type="text" inputMode="url" value={website} maxLength={1500} disabled={disabled}
         placeholder="https://" onKeyDown={event => {
           if (event.key === 'Enter') { event.preventDefault(); if (website.trim() && !disabled) void getWebsite() }
         }} onChange={event => setWebsite(event.target.value)} /></label>
-      <div className="actions"><button type="button" disabled={disabled || !website.trim()} onClick={()=>void getWebsite()}>{mode==='social'?'Get caption':'Import recipe draft'}</button></div>
+      <div className="actions"><button type="button" disabled={disabled || !website.trim()} onClick={()=>void getWebsite()}>{recime?'Try ReciMe link':mode==='social'?'Get caption':'Import recipe draft'}</button></div>
     </div>}
     {value.sourceUrl && <p>Source: <a href={value.sourceUrl} target="_blank" rel="noreferrer">Open original website</a></p>}
     {duplicate && <p role="status">A recipe from this website link is already saved. <a href={`/recipes/${duplicate}`} target="_blank" rel="noreferrer">Review saved recipe</a>.</p>}
@@ -235,10 +258,15 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
         <button className="quiet" type="button" disabled={disabled} onClick={() => remove(selected)}>Remove page</button>
       </div>
     </details>}
-    {(mode === 'paste' || mode==='social' || rawText) && <div className="editor">
+    {(mode === 'paste' || mode==='social' || recime || rawText) && <div className="editor">
       {mode === 'paste' && <p>Paste a recipe here. On iPhone you can copy text from a photo with Live Text.</p>}
       <label>Import text<textarea rows={5} maxLength={40_000} disabled={disabled} value={rawText}
         onChange={event => update({ ...value, rawText: event.target.value })} /></label>
+      {recime && rawText.trim() && <p role="status">
+        {parsed.recipe.ingredients.length} ingredients · {parsed.recipe.directions.length} steps.
+        {!parsed.recipe.ingredients.length || !parsed.recipe.directions.length
+          ? ' Check that Ingredients and Directions each have their own heading.' : ' Check amounts and steps before saving.'}
+      </p>}
       {parsed.suspiciousIngredients.length > 0 && <div>
         <p>Check these quantities against the source photo.</p>
         <ul>{parsed.suspiciousIngredients.map((line, index) => <li key={index}>{line}</li>)}</ul>
