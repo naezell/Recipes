@@ -5,14 +5,18 @@ import { MAX_PHOTOS } from './recipe'
 
 GlobalWorkerOptions.workerSrc = workerURL
 
-export async function readPdf(file: File, first: number, count: number, progress: (value:string)=>void) {
+export async function readPdf(file: File, first: number, count: number | 'all', progress: (value:string)=>void) {
   if (file.size > 30*1024*1024) throw Error('Choose a PDF under 30 MB or export just the recipe pages.')
-  if (!Number.isInteger(first) || first < 1 || !Number.isInteger(count) || count < 1 || count > MAX_PHOTOS)
+  if (!Number.isInteger(first) || first < 1 || (count !== 'all' && (!Number.isInteger(count) || count < 1 || count > MAX_PHOTOS)))
     throw Error('Choose a starting page and one to four pages.')
   const task = getDocument({data: await file.arrayBuffer(), isEvalSupported:false, useWasm:false, maxImageSize:25000000})
   const photos:string[] = [], texts:string[] = [], scans:number[] = []
   try {
     const doc = await task.promise
+    if (count === 'all') {
+      if (doc.numPages > MAX_PHOTOS) throw Error('This recipe is longer than four pages. Use Import PDF to select pages or paste the recipe text.')
+      count = doc.numPages
+    }
     if (first + count - 1 > doc.numPages) throw Error('This PDF has '+doc.numPages+' page(s). Adjust your selection.')
     for(let n=first;n<first+count;n++){
       progress('Reading page '+n+' of '+doc.numPages+'…')

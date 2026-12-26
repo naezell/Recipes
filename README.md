@@ -84,3 +84,9 @@ In Cook Mode, opt into English voice controls in a browser with SpeechRecognitio
 In Add recipe, Instagram & TikTok reads accessible public post descriptions and TikTok video metadata. It does not use login cookies or transcribe videos. Review the caption before filling the draft. For private or incomplete posts, paste the caption or scan screenshots.
 
 Import PDF processes up to four consecutive pages from an unlocked file up to 30 MB locally. Selected pages become source images. Pages with little selectable text go through the printed text reader. Check incomplete scans and multi-column layouts against the page previews.
+
+### ReciMe
+
+In ReciMe open one recipe, tap Share → Export as PDF → Save to Files. In Add recipe → ReciMe choose the PDF. The importer reads the entire file locally (up to four pages and 30 MB). Review the extracted text, tap Fill recipe draft, and compare the amounts and steps against the page previews before saving. For longer recipes, paste the text instead. Use separate lines for Ingredients and Directions.
+
+Try ReciMe link uses the existing public website reader. It needs structured recipe data on the page. If the link requires an app or a login, use the PDF instead. This does not sign into ReciMe or sync an account.
