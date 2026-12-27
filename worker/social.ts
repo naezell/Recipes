@@ -27,3 +27,19 @@ export async function socialCaption(html:string,url:string){
   if(!best)throw new HttpError(422,'No public recipe caption was available. Paste the caption or scan screenshots.')
   return best
 }
+
+// Some Instagram share links serve a landing page instead of an HTTP redirect.
+export async function instagramPost(html:string, source:string){
+  const page=new URL(source)
+  if(!socialLink(source) || !page.hostname.endsWith('instagram.com') || !page.pathname.startsWith('/share/'))return ''
+  let post=''
+  await new HTMLRewriter().on('link[rel="canonical"],meta[property="og:url"]',{element(el){
+    const href=el.getAttribute('href') || el.getAttribute('content')
+    if(!href || post)return
+    try{
+      const link=socialLink(new URL(href,source).href)
+      if(link && new URL(link).hostname.endsWith('instagram.com') && !new URL(link).pathname.startsWith('/share/'))post=link
+    }catch{ /* Ignore malformed metadata. */ }
+  }}).transform(new Response(html)).arrayBuffer()
+  return post
+}

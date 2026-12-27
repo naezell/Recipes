@@ -1,4 +1,4 @@
-import { socialCaption } from './social'
+import { socialCaption, instagramPost } from './social'
 import { socialLink } from '../src/social'
 import type { D1Database } from '@cloudflare/workers-types'
 import { parse } from 'tldts'
@@ -82,8 +82,18 @@ export async function importWebsite(request: Request, db: D1Database) {
       throw new HttpError(422, 'This recipe website did not respond. Paste the recipe text instead.')
     }
   }
-  const recipe = parseRecipePage(result.html)
-  const caption = !recipe && socialLink(result.url) ? await socialCaption(result.html,result.url) : undefined
+  let recipe = parseRecipePage(result.html)
+  let caption:string|undefined
+  if (!recipe && socialLink(result.url)) {
+    try { caption=await socialCaption(result.html,result.url) }
+    catch(error) {
+      const post=await instagramPost(result.html,result.url)
+      if(!post) throw error
+      result=await recipeHtml(post,new URL(request.url).origin)
+      recipe=parseRecipePage(result.html)
+      if(!recipe) caption=await socialCaption(result.html,result.url)
+    }
+  }
   if (!recipe && !caption) throw new HttpError(422, 'No structured recipe was found. Paste the recipe text or scan a screenshot.')
   const duplicate = await db.prepare(`SELECT id FROM recipes WHERE source_url IN (?, ?) ORDER BY created_at LIMIT 1`)
     .bind(url, result.url).first<string>('id')
