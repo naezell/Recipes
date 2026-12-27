@@ -1,3 +1,4 @@
+import { CarouselButton } from './carousel'
 import { parseReciMe, recimeLink } from './recime'
 import { captionText, socialLink } from './social'
 import { useEffect, useState, useRef } from 'react'
@@ -32,6 +33,7 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
   const [file,setFile]=useState<File>()
   const [first,setFirst]=useState('1')
   const [count,setCount]=useState('1')
+  const [slides,setSlides]=useState<string[]>([])
   const [website, setWebsite] = useState(incoming ?? '')
   const automatic=useRef(false)
   useEffect(()=>{
@@ -153,8 +155,15 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
     setProgress('')
     setDuplicate(undefined)
     try {
-      const imported = await api<{ recipe?: RecipeFields; caption?:string; sourceUrl: string; duplicate: string | null }>
+      const imported = await api<{ recipe?: RecipeFields; slides?:string[]; caption?:string; sourceUrl: string; duplicate: string | null }>
         ('/import-website', 'POST', { url: link || social || website })
+      setSlides(imported.slides ?? [])
+      if(imported.slides?.length && !imported.caption && !imported.recipe){
+        setMode('social')
+        setDuplicate(imported.duplicate ?? undefined)
+        setProgress(imported.slides.length>1?'Review the post images to find recipe cards.':'Only one image was available. Try it or choose screenshots.')
+        return
+      }
       if(imported.caption){
         setMode('social')
         const text=captionText(imported.caption)
@@ -177,7 +186,7 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
       }
       if(social){
         setMode('social')
-        setError('Could not read a public caption. Paste the recipe below or use Scan photos for screenshots.')
+        setError('Could not read a public caption. Choose Import recipe screenshots or paste the recipe below.')
       }else setError(message(error))
       if(!incoming && website.trim()){
         try {
@@ -201,6 +210,7 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
       {(['social','pdf','recime'] as const).map(key=><button key={key} type="button" className="secondary" disabled={disabled} aria-pressed={mode===key}
         onClick={()=>{setMode(key);setError('');setProgress('')}}>{key==='recime'?'ReciMe':key==='pdf'?'Import PDF':'Instagram & TikTok'}</button>)}
       <button type="button" className="secondary" disabled={disabled} aria-pressed={mode === 'manual'} onClick={() => setMode('manual')}>Enter manually</button>
+      <CarouselButton disabled={disabled} slides={slides} url={socialLink(website)}/>
     </div>
     {mode === 'scan' && <div className="photo-inputs">
       <p>Up to four pages. Use JPEG, PNG, WebP, or HEIC if your browser can open it.</p>
@@ -233,11 +243,11 @@ export function ImportPanel({ incoming, value, onChange, apply, startWithScan, l
       <p>Or paste the recipe text below and tap Fill recipe draft. You can also try Share via URL for public recipes.</p>
     </div>}
     {(mode === 'website'||mode==='social'||recime) && <div className="photo-inputs">
-      {mode==='social' && <p>Copy a public post link or paste the caption below. For a recipe shown only in the video, use Scan photos with screenshots.</p>}
+      {mode==='social' && <p>Try a public link for captions and available Instagram slides. For multiple recipes, select screenshots of the photos and cards in order.</p>}
       <label>{recime?'ReciMe share link':mode==='social'?'Instagram or TikTok link':'Recipe website URL'}<input type="text" inputMode="url" value={website} maxLength={1500} disabled={disabled}
         placeholder="https://" onKeyDown={event => {
           if (event.key === 'Enter') { event.preventDefault(); if (website.trim() && !disabled) void getWebsite() }
-        }} onChange={event => setWebsite(event.target.value)} /></label>
+        }} onChange={event => {setSlides([]);setWebsite(event.target.value)}} /></label>
       <div className="actions"><button type="button" disabled={disabled || !website.trim()} onClick={()=>void getWebsite()}>{recime?'Try ReciMe link':mode==='social'?'Get caption':'Import recipe draft'}</button></div>
     </div>}
     {value.sourceUrl && <p>Source: <a href={value.sourceUrl} target="_blank" rel="noreferrer">Open original website</a></p>}

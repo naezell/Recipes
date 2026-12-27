@@ -46,7 +46,7 @@ async function prepareForOcr(source: string) {
   }
 }
 
-export async function scanPrinted(pages: string[], progress: (text: string) => void, onPage: (index: number, text: string) => void) {
+export async function scanPrinted(pages: string[], progress: (text: string) => void, onPage: (index: number, text: string) => void, preprocess?: (source:string)=>Promise<string>) {
   const assetUrl = new URL('/ocr/', location.origin)
   let page = 0
   let reportError: (error: unknown) => void = () => {}
@@ -62,11 +62,20 @@ export async function scanPrinted(pages: string[], progress: (text: string) => v
   const worker = await Promise.race([opening, failed])
   try {
     for (page = 0; page < pages.length; page++) {
-      const image = await prepareForOcr(pages[page])
-      const layout = image === pages[page] ? PSM.SINGLE_BLOCK : PSM.AUTO
+      const input=preprocess ? await preprocess(pages[page]) : pages[page]
+      const image = await prepareForOcr(input)
+      const layout = !preprocess && image === input ? PSM.SINGLE_BLOCK : PSM.AUTO
       await Promise.race([worker.setParameters({ tessedit_pageseg_mode: layout }), failed])
       const { data } = await Promise.race([worker.recognize(image), failed])
-      onPage(page, data.text.trim())
+      let text=data.text.trim()
+      // Automatic layout can skip a small time/servings badge between headings.
+      if(preprocess && /^ingredients?\b/im.test(text) && !/ready in|serves?\s+\d/i.test(text)){
+        await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_BLOCK})
+        const again=await Promise.race([worker.recognize(image),failed])
+        const header=again.data.text.match(/^.*ready in.*serves?\s+\d+.*$/im)
+        if(header)text=text.replace(/^ingredients?\b/im,heading=>header[0]+'\n'+heading)
+      }
+      onPage(page,text)
     }
   } finally {
     await worker.terminate()
