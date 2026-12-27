@@ -1,4 +1,4 @@
-import { slidesFromPage } from './carousel'
+import { slidesFromPage, embeddedPost, instagramHeaders } from './carousel'
 import { socialCaption, instagramPost } from './social'
 import { socialLink } from '../src/social'
 import type { D1Database } from '@cloudflare/workers-types'
@@ -25,18 +25,20 @@ export function recipeSource(value: unknown) {
   return url.href
 }
 
-async function recipeHtml(url: string, ownOrigin: string) {
+async function recipeHtml(url: string, ownOrigin: string, onPost?:(url:string)=>void) {
   const social = socialLink(url)
   const signal = AbortSignal.timeout(10_000)
   for (let hop = 0; hop < 4; hop++) {
     if (new URL(url).origin === ownOrigin) throw new HttpError(400, 'Choose a recipe website outside Abby’s Recipes.')
+    if(social && instagramCode(url))onPost?.(url)
     const response = await fetch(url, {
-      headers: { Accept: 'text/html,application/xhtml+xml' }, redirect: 'manual', signal,
+      headers: { Accept: 'text/html,application/xhtml+xml',
+        ...(new URL(url).hostname.endsWith('.instagram.com') || new URL(url).hostname==='instagram.com' ? instagramHeaders : {}) }, redirect: 'manual', signal,
     })
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const next = response.headers.get('Location')
       await response.body?.cancel()
-      if (!next) break
+      if (!next || !onPost) break
       url = recipeSource(new URL(next, url).href)
       if(social && !socialLink(url)) break
       if(social) url=socialLink(url)
@@ -68,15 +70,24 @@ async function recipeHtml(url: string, ownOrigin: string) {
   throw new HttpError(422, 'This site did not provide a readable recipe page. Paste the recipe text instead.')
 }
 
+function instagramCode(url:string){
+  const page=new URL(url)
+  if(!socialLink(url) || !page.hostname.endsWith('instagram.com') || page.pathname.startsWith('/share/'))return ''
+  return page.pathname.match(/^\/(?:[\w.]+\/)?(?:p|reels?|tv)\/([\w-]+)\/?$/)?.[1] ?? ''
+}
+
 export async function importWebsite(request: Request, db: D1Database) {
   const body = await readJson(request, 4500)
   const url = recipeSource(typeof body.url==='string' && socialLink(body.url) || body.url)
   if (!url) throw new HttpError(400, 'Paste a recipe link.')
   await rateLimit(db, 'recipe-website-import', 30, 60_000)
   let result: { html: string; url: string }
-  try { result = await recipeHtml(url, new URL(request.url).origin) }
+  let resolved=''
+  const remember=(post:string)=>{resolved=post}
+  try { result = await recipeHtml(url, new URL(request.url).origin,remember) }
   catch (error) {
-    if(socialLink(url) && new URL(url).hostname.endsWith('tiktok.com') && url.includes('/video/')){
+    if(resolved)result={url:resolved,html:''}
+    else if(socialLink(url) && new URL(url).hostname.endsWith('tiktok.com') && url.includes('/video/')){
       result={url,html:''}
     }else{
       if (error instanceof HttpError) throw error
@@ -93,7 +104,7 @@ export async function importWebsite(request: Request, db: D1Database) {
       const post=await instagramPost(result.html,result.url)
       if(post){
         try{
-          const next=await recipeHtml(post,new URL(request.url).origin)
+          const next=await recipeHtml(post,new URL(request.url).origin,remember)
           if(new URL(next.url).hostname.endsWith('instagram.com')){
             const more=await slidesFromPage(next.html)
             if(more.length>slides.length)slides=more
@@ -104,6 +115,15 @@ export async function importWebsite(request: Request, db: D1Database) {
         }catch{ /* Preserve usable landing-page content. */ }
       }
     }
+  }
+  if(instagram && !recipe && slides.length<2 && resolved){
+    const code=instagramCode(resolved)
+    try{
+      const embed=await recipeHtml('https://www.instagram.com/p/'+code+'/embed/captioned/',new URL(request.url).origin)
+      const media=embeddedPost(embed.html,code)
+      if(media && media.slides.length>slides.length)slides=media.slides
+      if(media?.caption)caption=media.caption
+    }catch{ /* Keep the ordinary page if embedding is unavailable. */ }
   }
   if(!recipe && !caption && !slides.length)throw new HttpError(422,'No structured recipe was found. Paste the recipe text or scan a screenshot.')
   const duplicate = await db.prepare(`SELECT id FROM recipes WHERE source_url IN (?, ?) ORDER BY created_at LIMIT 1`)

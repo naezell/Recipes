@@ -4,6 +4,11 @@ import type { D1Database } from '@cloudflare/workers-types'
 import { rateLimit } from './auth'
 import { HttpError, readJson, privateHeaders } from './http'
 
+export const instagramHeaders={
+  'User-Agent':'Mozilla/5.0 (compatible; JoyEncore/1.0; +https://joyencore.com)',
+  'Accept-Language':'en-US,en;q=0.9',
+}
+
 function imageURL(raw:unknown){
   if(typeof raw!=='string' || raw.length>4096)return ''
   try{
@@ -50,7 +55,7 @@ export async function slideImage(request:Request,db:D1Database){
   const url=imageURL((await readJson(request,6000)).url)
   if(!url)throw new HttpError(400,'Unsupported photo address.')
   await rateLimit(db,'instagram-images',80,60000)
-  const res=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(12000)})
+  const res=await fetch(url,{headers:instagramHeaders,redirect:'manual',signal:AbortSignal.timeout(12000)})
   const type=res.headers.get('content-type')?.split(';')[0] ?? ''
   const max=6000000
   if(!res.ok || !res.body || !/^image\/(jpeg|png|webp)$/.test(type) || Number(res.headers.get('content-length'))>max){
@@ -68,4 +73,36 @@ export async function slideImage(request:Request,db:D1Database){
     parts.push(chunk.value)
   }
   return new Response(new Blob(parts,{type}),{headers:{...privateHeaders,'Content-Type':type}})
+}
+
+// Instagram's public embed carries the carousel in a JSON string inside
+// initialization code. Decode that one value only, never execute page scripts.
+export function embeddedPost(html:string,code:string){
+  const marker=/"contextJSON"\s*:\s*"/g
+  for(let match; (match=marker.exec(html));){
+    const start=marker.lastIndex-1
+    let end=start+1
+    for(;end<html.length;end++){
+      if(html[end]==='\\')end++
+      else if(html[end]==='"')break
+    }
+    marker.lastIndex=end+1
+    try{
+      const data=JSON.parse(JSON.parse(html.slice(start,end+1)))
+      const post=data?.gql_data?.shortcode_media
+      if(!post || post.shortcode!==code || data.context?.copyright_blocked || post.owner?.is_private)continue
+      const slides:string[]=[]
+      const edges=post.edge_sidecar_to_children?.edges
+      if(Array.isArray(edges)){
+        for(const edge of edges.slice(0,20)){
+          const node=edge?.node
+          const url=imageURL(node?.display_url)
+          if(url && !node.is_video && !slides.includes(url))slides.push(url)
+        }
+      }
+      const raw=post.edge_media_to_caption?.edges?.[0]?.node?.text
+      const caption=typeof raw==='string' && /\b(ingredients?|instructions?|directions?|tbsp|tsp|cups?|grams?|ounces?)\b/i.test(raw)?raw.slice(0,40000):undefined
+      return {slides,caption}
+    }catch{ /* Ignore unrelated page data. */ }
+  }
 }

@@ -22,6 +22,7 @@ type Slide=ReturnType<typeof draft>
 type Props={slides:string[];url:string;disabled:boolean}
 export function CarouselButton(props:Props){
   const [open,setOpen]=useState(false)
+  useEffect(()=>{if(props.slides.length>1)setOpen(true)},[props.slides])
   return <>
     <button type="button" className="secondary" disabled={props.disabled} onClick={()=>setOpen(true)}>
       {props.slides.length>1?'Review '+props.slides.length+' post images':'Import recipe screenshots'}
@@ -120,11 +121,14 @@ function Carousel({slides,url,close}:Props & {close:()=>void}){
   return <dialog ref={dialog} className="slide-reader" aria-label="Recipe slides" onChange={e=>e.stopPropagation()}
     onCancel={e=>{e.preventDefault();dismiss()}}>
     <div className="dialog-heading"><h2>Recipe slides</h2><button type="button" disabled={saving} className="quiet" onClick={dismiss}>Close</button></div>
+    {slides.length>1 && <p>These images came from the public post. Review each recipe and its photo before saving.</p>}
+    <details open={slides.length<2}><summary>Choose screenshots from Photos</summary>
     <p>Choose dish photos and recipe cards together in post order. Each recipe needs one card. Review the text before saving.</p>
     <label>Choose screenshots<input type="file" multiple accept="image/*" disabled={busy} onChange={e=>{void scan(Array.from(e.target.files??[]));e.target.value=''}}/></label>
     <label className="check"><input type="checkbox" disabled={busy} checked={original} onChange={e=>setOriginal(e.target.checked)}/>Keep full screenshots on next scan</label>
     {slides.length===1 && <button type="button" disabled={busy} className="secondary" onClick={()=>void scan(slides)}>Try the one public image</button>}
     {slides.length>0 && <p>Instagram may only show part of the post. If images are missing, choose screenshots instead.</p>}
+    </details>
     <p role="status">{progress}</p>
     {warning && <p>{warning}</p>}
     <ErrorText>{error}</ErrorText>
@@ -144,6 +148,7 @@ function Carousel({slides,url,close}:Props & {close:()=>void}){
         {fields.map((field,i)=><label key={field}>{labels[i]}{i<3?
           <input value={current[field]} onChange={e=>change(active,{[field]:e.target.value})}/>:
           <textarea rows={field==='notes'?2:7} value={current[field]} onChange={e=>change(active,{[field]:e.target.value})}/>}</label>)}
+        {/\b\d{2,}\/[2348]\b/.test(current.ingredients) && <p role="alert">Check the fractions against the card. A missing space can turn 1 1/2 into 11/2.</p>}
         {current.raw && <details><summary>Original scan text</summary><pre>{current.raw}</pre></details>}
         {(titles.includes(normalize(current.title))||selected.some(x=>x!==current && normalize(x.title)===normalize(current.title))) &&
           <p role="alert">A recipe has the same title. Check for duplicates.</p>}
