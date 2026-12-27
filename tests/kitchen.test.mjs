@@ -16,6 +16,9 @@ test('public caption imports, tracking removal, TikTok and private fallback',asy
   assert.equal(socialLink('https://www.instagram.com.example.net/p/test/'),'')
   const {origin,runtime}=await localWorker({outboundService:async req=>{
     const path=new URL(req.url).pathname
+    if(path==='/share/short123') return Response.redirect('https://www.instagram.com/p/cake/?igsh=test')
+    if(path==='/share/landing/') return new Response('<link rel="canonical" href="https://www.instagram.com/p/cake/">',{headers:{'Content-Type':'text/html'}})
+    if(path==='/share/direct/') return new Response('<meta property="og:description" content="Pancakes&#10;Ingredients:&#10;1 cup milk">',{headers:{'Content-Type':'text/html'}})
     if(path==='/oembed')return Response.json({title:'Toast\nIngredients:\n2 slices bread\nDirections:\nToast bread.'})
     const caption=path==='/p/cake/'?'Anna on Instagram: &quot;Cake&#10;Ingredients:&#10;1 cup flour&#10;Directions:&#10;Mix well.&quot;':'Log in to Instagram'
     return new Response('<meta property="og:description" content="'+caption+'">',{headers:{'Content-Type':'text/html'}})
@@ -28,6 +31,15 @@ test('public caption imports, tracking removal, TikTok and private fallback',asy
   assert.equal(result.sourceUrl,'https://www.instagram.com/p/cake/')
   assert.match(result.caption,/^Cake\nIngredients:\n1 cup flour/)
   assert.equal((await post('import-website',{url:'https://www.instagram.com/p/private/'})).status,422)
+  for(const path of ['share/short123','share/landing/','share/reel/abc/','share/p/xyz/','share/direct/']){
+    const url='https://www.instagram.com/'+path
+    assert.equal(socialLink(url+'?igsh=abc'),url)
+  }
+  for(const path of ['share/short123','share/landing/','share/direct/']){
+    const result=await (await post('import-website',{url:'https://www.instagram.com/'+path+'?igsh=test'})).json()
+    assert.match(result.caption,path==='share/direct/'?/1 cup milk/:/1 cup flour/)
+  }
+  assert.equal(socialLink('https://www.instagram.com/share/invalid/path/'),'')
   const video=await (await post('import-website',{url:'https://www.tiktok.com/@chef/video/123456'})).json()
   assert.match(video.caption,/2 slices bread/)
 })

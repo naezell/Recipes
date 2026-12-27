@@ -3,7 +3,7 @@ export function socialLink(input:string) {
     const url=new URL(input.match(/https:\/\/[^\s<>"']+/i)?.[0] ?? '')
     if(url.username || url.password || url.port || !/^(?:(?:www|m)\.)?instagram\.com$|^(?:(?:www|m|vt|vm)\.)?tiktok\.com$/i.test(url.hostname)) return ''
     const instagram=url.hostname.endsWith('instagram.com')
-    if(!(instagram ? /^\/(?:[\w.]+\/)?(?:reels?|p|tv|share\/(?:reel|p))\/[\w-]+\/?$/i :
+    if(!(instagram ? /^\/(?:[\w.]+\/)?(?:reels?|p|tv|share(?:\/(?:reels?|p))?)\/[\w-]+\/?$/i :
       /^\/(?:@[\w.]+\/(?:video|photo)\/\d+|t\/[\w-]+|[A-Za-z0-9_-]{6,})\/?$/).test(url.pathname))return ''
     return url.origin+url.pathname
   }catch{return ''}
