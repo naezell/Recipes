@@ -313,3 +313,14 @@ main:has(.welcome), main:has(.sign-in) {padding-top:.6rem}
 .recipe-inbox .panel { margin-block: 1rem; }
 .recipe-inbox li { margin-bottom: .8rem; }
 .recipe-inbox code { display: block; margin-bottom: .8rem; }
+
+.slide-reader { overflow-wrap:anywhere; overscroll-behavior:contain; }
+.slide-reader .editor, .slide-reader label { min-width:0; }
+.slide-reader pre { white-space:pre-wrap; }
+.slide-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(6.2rem,1fr)); gap:.4rem; margin-block:1rem; }
+.slide-grid button { padding:.3rem; font-size:.88rem; }
+.slide-grid img, .slide-cover { width:100%; height:6rem; object-fit:contain; display:block; }
+.slide-reader a[aria-label] { display:block; overflow:auto; margin-bottom:.8rem; max-height:62dvh; }
+.slide-card { width:100%; display:block; cursor:zoom-in; }
+.slide-reader .zoom img { width:200%; max-width:none; cursor:zoom-out; }
+.slide-actions { margin-top:1rem; }

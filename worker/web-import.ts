@@ -1,3 +1,4 @@
+import { slidesFromPage } from './carousel'
 import { socialCaption, instagramPost } from './social'
 import { socialLink } from '../src/social'
 import type { D1Database } from '@cloudflare/workers-types'
@@ -82,20 +83,30 @@ export async function importWebsite(request: Request, db: D1Database) {
       throw new HttpError(422, 'This recipe website did not respond. Paste the recipe text instead.')
     }
   }
-  let recipe = parseRecipePage(result.html)
+  const instagram = socialLink(result.url) && new URL(result.url).hostname.endsWith('instagram.com')
+  let slides=instagram ? await slidesFromPage(result.html) : []
+  let recipe=parseRecipePage(result.html)
   let caption:string|undefined
-  if (!recipe && socialLink(result.url)) {
-    try { caption=await socialCaption(result.html,result.url) }
-    catch(error) {
+  if(!recipe && socialLink(result.url)){
+    caption=await socialCaption(result.html,result.url).catch(()=>undefined)
+    if(instagram && slides.length<2){
       const post=await instagramPost(result.html,result.url)
-      if(!post) throw error
-      result=await recipeHtml(post,new URL(request.url).origin)
-      recipe=parseRecipePage(result.html)
-      if(!recipe) caption=await socialCaption(result.html,result.url)
+      if(post){
+        try{
+          const next=await recipeHtml(post,new URL(request.url).origin)
+          if(new URL(next.url).hostname.endsWith('instagram.com')){
+            const more=await slidesFromPage(next.html)
+            if(more.length>slides.length)slides=more
+            recipe=parseRecipePage(next.html)
+            caption=caption || await socialCaption(next.html,next.url).catch(()=>undefined)
+            result=next
+          }
+        }catch{ /* Preserve usable landing-page content. */ }
+      }
     }
   }
-  if (!recipe && !caption) throw new HttpError(422, 'No structured recipe was found. Paste the recipe text or scan a screenshot.')
+  if(!recipe && !caption && !slides.length)throw new HttpError(422,'No structured recipe was found. Paste the recipe text or scan a screenshot.')
   const duplicate = await db.prepare(`SELECT id FROM recipes WHERE source_url IN (?, ?) ORDER BY created_at LIMIT 1`)
     .bind(url, result.url).first<string>('id')
-  return json({ recipe, caption, sourceUrl: result.url, duplicate })
+  return json({ recipe, caption, slides, sourceUrl: result.url, duplicate })
 }

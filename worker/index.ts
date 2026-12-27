@@ -1,3 +1,4 @@
+import { slideImage } from './carousel'
 import { inbox } from './inbox'
 import { access } from './access'
 import { recentlyDeleted } from './recovery'
@@ -56,6 +57,7 @@ async function route(request: Request, env: Env) {
   if (pathname === '/api/trash' && method === 'GET') return recentlyDeleted(db)
   const deleted = pathname.match(/^\/api\/trash\/([a-f0-9-]{36})$/)
   if (deleted && (method === 'POST' || method === 'DELETE')) return recentlyDeleted(db,deleted[1],method === 'POST')
+  if(pathname==='/api/instagram-image' && method==='POST') return slideImage(request,db)
   if (pathname === '/api/import-website' && method === 'POST') return importWebsite(request, db)
   if (pathname === '/api/import-settings' && method === 'GET') return json({ handwriting: Boolean(env.AI) })
   if (pathname === '/api/handwriting' && method === 'POST') return readHandwriting(request, db, env.AI)
